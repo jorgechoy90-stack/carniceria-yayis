@@ -15,14 +15,22 @@ from passlib.context import CryptContext
 from jose import JWTError, jwt
 
 # ==============================================================================
-# 1. CONFIGURACIÓN GENERAL Y BASE DE DATOS SQLITE
+# 1. CONFIGURACIÓN GENERAL Y BASE DE DATOS (PERMANENTE EN NUBE O SQLITE LOCAL)
 # ==============================================================================
-SECRET_KEY = "yayis_carniceria_secreto_super_seguro_2026"
+SECRET_KEY = os.environ.get("SECRET_KEY", "yayis_carniceria_secreto_super_seguro_2026")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 720  # 12 horas de turno continuo
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./yayis.db"
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    # Compatibilidad con enlaces postgres:// de Neon / Render / Supabase
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+else:
+    SQLALCHEMY_DATABASE_URL = "sqlite:///./yayis.db"
+    engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -30,7 +38,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
 # ==============================================================================
-# 2. MODELOS DE BASE DE DATOS (TABLAS EN YAYIS.DB)
+# 2. MODELOS DE BASE DE DATOS
 # ==============================================================================
 class User(Base):
     __tablename__ = "users"
@@ -145,27 +153,19 @@ class CashRegisterSession(Base):
 Base.metadata.create_all(bind=engine)
 
 # Migraciones ligeras automáticas para bases de datos existentes
-with engine.begin() as conn:
-    try:
-        conn.execute(text("ALTER TABLE products ADD COLUMN image_url VARCHAR DEFAULT ''"))
-    except Exception:
-        pass
-    try:
-        conn.execute(text("ALTER TABLE deliveries ADD COLUMN pay_with FLOAT DEFAULT 0.0"))
-    except Exception:
-        pass
-    try:
-        conn.execute(text("ALTER TABLE deliveries ADD COLUMN transit_at DATETIME"))
-    except Exception:
-        pass
-    try:
-        conn.execute(text("ALTER TABLE deliveries ADD COLUMN delivered_at DATETIME"))
-    except Exception:
-        pass
-    try:
-        conn.execute(text("ALTER TABLE suppliers ADD COLUMN phone VARCHAR DEFAULT ''"))
-    except Exception:
-        pass
+if not DATABASE_URL:
+    with engine.begin() as conn:
+        for alter_sql in [
+            "ALTER TABLE products ADD COLUMN image_url VARCHAR DEFAULT ''",
+            "ALTER TABLE deliveries ADD COLUMN pay_with FLOAT DEFAULT 0.0",
+            "ALTER TABLE deliveries ADD COLUMN transit_at DATETIME",
+            "ALTER TABLE deliveries ADD COLUMN delivered_at DATETIME",
+            "ALTER TABLE suppliers ADD COLUMN phone VARCHAR DEFAULT ''",
+        ]:
+            try:
+                conn.execute(text(alter_sql))
+            except Exception:
+                pass
 
 # ==============================================================================
 # 3. ESQUEMAS DE VALIDACIÓN (PYDANTIC)
@@ -208,7 +208,7 @@ class SaleCreate(BaseModel):
     total: float
     method: str
     client_id: Optional[int] = None
-    client_name: str = "Mostrador"
+    client_name: Optional[str] = "Mostrador"
     items: List[SaleItemSchema]
 
 class DeliveryCreate(BaseModel):
@@ -217,34 +217,34 @@ class DeliveryCreate(BaseModel):
     address: str
     items: str
     amount: float
-    pay_with: float = 0.0
-    driver: str = "Carlos (Moto 1)"
+    pay_with: Optional[float] = 0.0
+    driver: Optional[str] = "Carlos (Moto 1)"
 
 class MermaCreate(BaseModel):
     product_id: int
     quantity: float
     reason: str
-    notes: str = ""
+    notes: Optional[str] = ""
 
 class ExpenseCreate(BaseModel):
     concept: str
-    category: str = "Operación"
+    category: Optional[str] = "Operación"
     amount: float
-    person: str = "Caja 1"
+    person: Optional[str] = "Caja 1"
 
 class BillCreate(BaseModel):
     name: str
-    service_num: str = ""
+    service_num: Optional[str] = ""
     amount: float
-    due_date: str = ""
-    status: str = "green"
+    due_date: Optional[str] = ""
+    status: Optional[str] = "green"
 
 class SupplierCreate(BaseModel):
     name: str
     product: str
-    phone: str = ""
-    debt: float = 0.0
-    due_date: str = ""
+    phone: Optional[str] = ""
+    debt: Optional[float] = 0.0
+    due_date: Optional[str] = ""
 
 class CashOpenCreate(BaseModel):
     date_str: str
@@ -310,7 +310,6 @@ def require_admin(current_user: User = Depends(get_current_user)):
 def seed_initial_data():
     db = SessionLocal()
     try:
-        # Crear usuarios por defecto si no existen
         if db.query(User).count() == 0:
             users = [
                 User(username="admin", full_name="Administrador / Dueño", hashed_password=get_password_hash("yayis2026"), role="admin"),
@@ -319,7 +318,6 @@ def seed_initial_data():
             ]
             db.add_all(users)
 
-        # Crear productos iniciales si la tabla está vacía
         if db.query(Product).count() == 0:
             products = [
                 Product(name="Bistec de Res Selecto", category="res_puerco", unit="kg", price=198.0, cost=145.0, stock=34.5, emoji="🥩"),
@@ -339,7 +337,6 @@ def seed_initial_data():
             ]
             db.add_all(products)
 
-        # Servicios fijos iniciales
         if db.query(RecurringBill).count() == 0:
             bills = [
                 RecurringBill(name="Luz CFE (Enfriadores)", service_num="RPU-449081290", amount=4850.0, due_date="2026-12-05", status="yellow"),
@@ -349,7 +346,6 @@ def seed_initial_data():
             ]
             db.add_all(bills)
 
-        # Proveedores iniciales
         if db.query(Supplier).count() == 0:
             suppliers = [
                 Supplier(name="Rastro Frigorífico Los Altos", product="Canales de Res y Cerdo", phone="9611112233", debt=12400.0, due_date="Viernes"),
@@ -357,7 +353,6 @@ def seed_initial_data():
             ]
             db.add_all(suppliers)
 
-        # Clientes iniciales de ejemplo
         if db.query(Client).count() == 0:
             clients = [
                 Client(name="Doña Carmen Rojas", phone="9611234567", address="Col. San José, Calle Central #452", birthday="1985-12-05", debt=340.0),
@@ -424,10 +419,11 @@ def list_users(admin: User = Depends(require_admin), db: Session = Depends(get_d
 
 @app.post("/api/users")
 def create_user(payload: UserCreate, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    if db.query(User).filter(User.username == payload.username).first():
+    clean_username = payload.username.strip().lower()
+    if db.query(User).filter(User.username == clean_username).first():
         raise HTTPException(status_code=400, detail="Ese nombre de usuario ya existe.")
     new_user = User(
-        username=payload.username.strip().lower(),
+        username=clean_username,
         full_name=payload.full_name.strip(),
         hashed_password=get_password_hash(payload.password),
         role=payload.role or "cajero"
@@ -523,7 +519,7 @@ def create_merma(payload: MermaCreate, current_user: User = Depends(get_current_
         qty_text=f"{payload.quantity:.3f} {prod.unit}",
         reason=payload.reason,
         cost_impact=impact,
-        notes=payload.notes
+        notes=payload.notes or ""
     )
     db.add(merma)
     db.commit()
@@ -552,15 +548,16 @@ def create_sale(payload: SaleCreate, current_user: User = Depends(get_current_us
             client.debt += payload.total
             new_client_debt = client.debt
 
-    count = db.query(Sale).count()
-    ticket_code = f"TK-{1001 + count}"
+    last_sale = db.query(Sale).order_by(Sale.id.desc()).first()
+    next_num = 1001 + (last_sale.id if last_sale else 0)
+    ticket_code = f"TK-{next_num}"
 
     sale = Sale(
         ticket_code=ticket_code,
         total=payload.total,
         method=payload.method,
         client_id=payload.client_id,
-        client_name=payload.client_name,
+        client_name=payload.client_name or "Mostrador",
         cashier_name=current_user.full_name,
         items_summary=", ".join(items_desc)
     )
@@ -630,20 +627,23 @@ def pay_client_debt(client_id: int, amount: float, current_user: User = Depends(
 # ==============================================================================
 @app.get("/api/deliveries")
 def get_deliveries(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Delivery).order_by(Delivery.id.desc()).limit(50).all()
+    return db.query(Delivery).order_by(Delivery.id.desc()).limit(100).all()
 
 @app.post("/api/deliveries")
 def create_delivery(payload: DeliveryCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    count = db.query(Delivery).count()
+    last_deliv = db.query(Delivery).order_by(Delivery.id.desc()).first()
+    next_num = 101 + (last_deliv.id if last_deliv else 0)
+    pay_val = payload.pay_with if (payload.pay_with and payload.pay_with > 0) else payload.amount
+
     deliv = Delivery(
-        order_code=f"ENV-{101 + count}",
-        client_name=payload.client_name,
-        phone=payload.phone,
-        address=payload.address,
-        items=payload.items,
-        amount=payload.amount,
-        pay_with=payload.pay_with if payload.pay_with > 0 else payload.amount,
-        driver=payload.driver,
+        order_code=f"ENV-{next_num}",
+        client_name=payload.client_name.strip(),
+        phone=payload.phone.strip(),
+        address=payload.address.strip(),
+        items=payload.items.strip(),
+        amount=float(payload.amount),
+        pay_with=float(pay_val),
+        driver=(payload.driver or "Carlos (Moto 1)").strip(),
         status="prep"
     )
     db.add(deliv)
