@@ -501,9 +501,12 @@
               <span id="expected-cash-drawer" class="font-mono text-amber-300">$0.00</span>
             </div>
           </div>
-          <div class="flex gap-2">
-            <button onclick="openCashStartModal()" class="w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 rounded-xl">Iniciar Caja</button>
-            <button onclick="openCashCloseModal()" class="w-1/2 bg-slate-800 hover:bg-black text-white text-xs font-bold py-2 rounded-xl">Cerrar / Corte Z</button>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="openCashStartModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 rounded-xl">Iniciar Caja</button>
+            <button onclick="previewCashRegisterX()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold py-2 rounded-xl flex items-center justify-center gap-1" title="Ver corte preliminar sin cerrar la caja">
+              <i class="fa-solid fa-eye"></i> Preliminar
+            </button>
+            <button onclick="openCashCloseModal()" class="bg-slate-800 hover:bg-black text-white text-xs font-bold py-2 rounded-xl">Cerrar / Corte Z</button>
           </div>
         </div>
 
@@ -2452,6 +2455,7 @@
       const dateStr = document.getElementById('cash-date-picker')?.value || todayISO();
       try {
         const data = await apiFetch(`/api/cash-register?date_str=${dateStr}`);
+        STATE.currentCashData = data;
         document.getElementById('cash-opening-display').textContent = `$${Number(data.opening_cash).toFixed(2)}`;
         document.getElementById('cash-sales-total').textContent = `+$${Number(data.cash_sales).toFixed(2)}`;
         document.getElementById('transfer-sales-total').textContent = `+$${Number(data.transfer_sales).toFixed(2)}`;
@@ -2459,6 +2463,41 @@
         document.getElementById('petty-expenses-total').textContent = `-$${Number(data.total_expenses).toFixed(2)}`;
         document.getElementById('expected-cash-drawer').textContent = `$${Number(data.expected_cash).toFixed(2)}`;
       } catch (e) {}
+    }
+
+    async function previewCashRegisterX() {
+      const dateStr = document.getElementById('cash-date-picker')?.value || todayISO();
+      try {
+        const res = await apiFetch(`/api/cash-register?date_str=${dateStr}`);
+        STATE.currentCashData = res;
+        const statusTxt = res.session?.status === 'closed' ? 'PRELIMINAR (CAJA YA CERRADA)' : 'PRELIMINAR / CORTE X (CAJA ABIERTA)';
+        const lines = [
+          `Fecha de Corte: ${dateStr}`,
+          `Tickets Registrados: ${res.sales_count || 0}`,
+          `Fondo Inicial: $${Number(res.opening_cash).toFixed(2)}`,
+          `(+) Ventas Efectivo: $${Number(res.cash_sales).toFixed(2)}`,
+          `(+) Ventas Transferencia: $${Number(res.transfer_sales).toFixed(2)}`,
+          `(~) Ventas Fiadas: $${Number(res.credit_sales).toFixed(2)}`,
+          `(-) Gastos del Día (${res.expenses_count || 0}): -$${Number(res.total_expenses).toFixed(2)}`,
+          `EFECTIVO ESPERADO EN CAJA: $${Number(res.expected_cash).toFixed(2)}`
+        ];
+        if (res.session?.status === 'closed') {
+          lines.push(`Efectivo Contado al Cierre: $${Number(res.session.counted_cash || 0).toFixed(2)}`);
+          lines.push(`Diferencia: $${Number(res.session.difference || 0).toFixed(2)}`);
+        }
+        openTicketViewer({
+          code: `PRE-${dateStr}`,
+          title: 'CORTE DE CAJA PRELIMINAR (CORTE X)',
+          clientName: STATE.user?.full_name || 'Caja',
+          phone: '',
+          dateStr: new Date().toLocaleString('es-MX'),
+          lines,
+          total: res.total_sales,
+          method: statusTxt
+        });
+      } catch (err) {
+        showToast(err.message, 'fa-triangle-exclamation');
+      }
     }
 
     async function openCashStartModal() {
