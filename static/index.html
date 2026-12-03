@@ -385,7 +385,7 @@
             <p class="text-xs text-slate-500">Agrega, edita, abona fiados o envía mensaje por WhatsApp</p>
           </div>
           <div class="flex gap-2 w-full sm:w-auto">
-            <input type="text" id="crm-search" placeholder="Buscar por nombre o teléfono..." class="border border-slate-200 rounded-lg text-xs px-3 py-1.5 outline-none focus:border-brand-500 w-full sm:w-64" oninput="renderCrmClients()">
+            <input type="text" id="crm-search" placeholder="Buscar por nombre, alias o teléfono..." class="border border-slate-200 rounded-lg text-xs px-3 py-1.5 outline-none focus:border-brand-500 w-full sm:w-64" oninput="renderCrmClients()">
             <button onclick="openNewClientModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shadow">
               + Agregar Cliente
             </button>
@@ -396,7 +396,7 @@
           <table class="w-full text-left text-xs text-slate-600">
             <thead class="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] border-b">
               <tr>
-                <th class="p-3">Cliente</th>
+                <th class="p-3">Cliente / Alias (Ref.)</th>
                 <th class="p-3">Teléfono</th>
                 <th class="p-3">Dirección</th>
                 <th class="p-3">Cumpleaños</th>
@@ -814,6 +814,10 @@
         <div>
           <label class="block font-bold text-slate-700 mb-1">Nombre Completo:</label>
           <input type="text" id="client-name" class="w-full border border-slate-300 rounded-lg p-2" required>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Alias / Apodo (Solo referencia interna, no sale en tickets):</label>
+          <input type="text" id="client-alias" placeholder="Ej. La güera de la tienda, Don Beto esquina..." class="w-full border border-slate-300 rounded-lg p-2">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">Teléfono WhatsApp:</label>
@@ -1738,7 +1742,8 @@
       const total = calculateCartTotal();
       document.getElementById('pay-total-display').textContent = `$${total.toFixed(2)}`;
       const sel = document.getElementById('cart-client-select');
-      const clientName = sel.options[sel.selectedIndex]?.text || 'Mostrador';
+      const clientObj = sel.value === 'mostrador' ? null : STATE.clients.find(c => String(c.id) === String(sel.value));
+      const clientName = clientObj ? clientObj.name : (sel.options[sel.selectedIndex]?.text || 'Mostrador');
       document.getElementById('credit-client-name').textContent = clientName;
 
       if (method === 'credito' && sel.value === 'mostrador') {
@@ -1811,7 +1816,8 @@
     function prepareKitchenDispatch() {
       if (!STATE.cart.length) return showToast('El carrito está vacío', 'fa-triangle-exclamation');
       const sel = document.getElementById('cart-client-select');
-      const clientName = sel.options[sel.selectedIndex]?.text || 'Mostrador';
+      const clientObj = sel.value === 'mostrador' ? null : STATE.clients.find(c => String(c.id) === String(sel.value));
+      const clientName = clientObj ? clientObj.name : (sel.options[sel.selectedIndex]?.text || 'Mostrador');
       openTicketViewer({
         code: 'COMANDA',
         title: 'COMANDA DE TABLAJERÍA / ASADO',
@@ -2021,7 +2027,7 @@
 
     /* ---------------- CLIENTES & FIADOS ---------------- */
     function populateClientSelects() {
-      const opts = STATE.clients.map(c => `<option value="${c.id}">${c.name} ${c.debt > 0 ? `(Debe: $${Number(c.debt).toFixed(2)})` : ''}</option>`).join('');
+      const opts = STATE.clients.map(c => `<option value="${c.id}">${c.name}${c.alias ? ` [${c.alias}]` : ''} ${c.debt > 0 ? `(Debe: $${Number(c.debt).toFixed(2)})` : ''}</option>`).join('');
       const cartSel = document.getElementById('cart-client-select');
       const delivSel = document.getElementById('deliv-client-select');
       if (cartSel) cartSel.innerHTML = `<option value="mostrador">Mostrador / Público General</option>` + opts;
@@ -2052,7 +2058,11 @@
     function renderCrmClients() {
       const tbody = document.getElementById('crm-clients-tbody');
       const search = (document.getElementById('crm-search')?.value || '').toLowerCase();
-      const filtered = STATE.clients.filter(c => c.name.toLowerCase().includes(search) || (c.phone || '').includes(search));
+      const filtered = STATE.clients.filter(c =>
+        c.name.toLowerCase().includes(search) ||
+        (c.alias || '').toLowerCase().includes(search) ||
+        (c.phone || '').includes(search)
+      );
 
       let totalDebt = 0;
       const todayBdays = [];
@@ -2092,11 +2102,14 @@
         const bdayBadge = bday.isToday
           ? `<span class="ml-1.5 inline-flex items-center gap-1 bg-pink-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">🎂 ¡HOY!</span>`
           : (bday.isUpcoming ? `<span class="ml-1.5 inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">🎈 En ${bday.daysLeft}d</span>` : '');
+        const aliasTag = c.alias
+          ? `<div class="text-[11px] font-normal text-indigo-700 mt-0.5"><i class="fa-solid fa-tag text-[9px] mr-1"></i>Alias: <strong>${c.alias}</strong></div>`
+          : '';
 
         return `
         <tr class="${rowClass}">
           <td class="p-3 font-bold text-slate-800">
-            ${c.name}${bdayBadge}
+            ${c.name}${bdayBadge}${aliasTag}
           </td>
           <td class="p-3 font-mono">${c.phone}</td>
           <td class="p-3 text-slate-500">${c.address || 'Sin dirección'}</td>
@@ -2158,6 +2171,7 @@
       document.getElementById('client-modal-title').textContent = 'Registrar Cliente';
       document.getElementById('client-id').value = '';
       document.getElementById('client-name').value = '';
+      document.getElementById('client-alias').value = '';
       document.getElementById('client-phone').value = '';
       document.getElementById('client-address').value = '';
       document.getElementById('client-birthday').value = '';
@@ -2170,6 +2184,7 @@
       document.getElementById('client-modal-title').textContent = 'Editar Cliente';
       document.getElementById('client-id').value = c.id;
       document.getElementById('client-name').value = c.name;
+      document.getElementById('client-alias').value = c.alias || '';
       document.getElementById('client-phone').value = c.phone;
       document.getElementById('client-address').value = c.address || '';
       document.getElementById('client-birthday').value = c.birthday || '';
@@ -2187,6 +2202,7 @@
       try {
         const payload = {
           name: document.getElementById('client-name').value.trim(),
+          alias: document.getElementById('client-alias').value.trim(),
           phone: document.getElementById('client-phone').value.trim(),
           address: document.getElementById('client-address').value.trim(),
           birthday: document.getElementById('client-birthday').value
