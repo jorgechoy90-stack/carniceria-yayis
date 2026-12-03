@@ -670,6 +670,8 @@ def get_deliveries(current_user: User = Depends(get_current_user), db: Session =
 
 @app.post("/api/deliveries")
 def create_delivery(payload: DeliveryCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role == "reparto":
+        raise HTTPException(status_code=403, detail="El rol de Repartidor es solo de lectura y no puede crear envíos.")
     last_deliv = db.query(Delivery).order_by(Delivery.id.desc()).first()
     next_num = 101 + (last_deliv.id if last_deliv else 0)
     pay_val = payload.pay_with if (payload.pay_with and payload.pay_with > 0) else payload.amount
@@ -692,6 +694,8 @@ def create_delivery(payload: DeliveryCreate, current_user: User = Depends(get_cu
 
 @app.patch("/api/deliveries/{deliv_id}/status")
 def update_delivery_status(deliv_id: int, status_value: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role == "reparto":
+        raise HTTPException(status_code=403, detail="Solo Administrador o Cajero puede despachar o marcar como entregado.")
     deliv = db.query(Delivery).filter(Delivery.id == deliv_id).first()
     if not deliv:
         raise HTTPException(status_code=404, detail="Envío no encontrado")
