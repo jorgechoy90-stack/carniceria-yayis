@@ -184,6 +184,12 @@ class UserCreate(BaseModel):
 class UserPasswordUpdate(BaseModel):
     new_password: str
 
+class UserUpdate(BaseModel):
+    username: Optional[str] = None
+    full_name: str
+    role: str
+    new_password: Optional[str] = ""
+
 class ProductCreate(BaseModel):
     name: str
     category: str
@@ -446,6 +452,26 @@ def update_user_password(user_id: int, payload: UserPasswordUpdate, admin: User 
     user.hashed_password = get_password_hash(payload.new_password)
     db.commit()
     return {"message": f"Contraseña actualizada para {user.username}"}
+
+@app.put("/api/users/{user_id}")
+def update_user(user_id: int, payload: UserUpdate, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    if payload.username and user.username != "admin":
+        clean_username = payload.username.strip().lower()
+        existing = db.query(User).filter(User.username == clean_username, User.id != user_id).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Ese nombre de usuario ya está en uso.")
+        user.username = clean_username
+    user.full_name = payload.full_name.strip()
+    if user.username != "admin":
+        user.role = payload.role
+    if payload.new_password and payload.new_password.strip():
+        user.hashed_password = get_password_hash(payload.new_password.strip())
+    db.commit()
+    db.refresh(user)
+    return {"message": "Usuario actualizado correctamente", "id": user.id}
 
 @app.delete("/api/users/{user_id}")
 def delete_user(user_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
