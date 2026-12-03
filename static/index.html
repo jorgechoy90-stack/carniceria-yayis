@@ -20,6 +20,7 @@
               700: '#be123c',
               800: '#9f1239',
               900: '#881337',
+              950: '#4c0519',
               dark: '#4c0519'
             }
           }
@@ -40,17 +41,17 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+<body class="bg-rose-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
   <!-- PANTALLA DE LOGIN (VISIBLE POR DEFECTO HASTA INICIAR SESIÓN) -->
-  <div id="login-screen" class="fixed inset-0 bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-white/10">
-      <div class="bg-brand-800 text-white p-6 text-center">
+  <div id="login-screen" class="fixed inset-0 bg-gradient-to-br from-red-900 via-brand-800 to-rose-700 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20">
+      <div class="bg-gradient-to-r from-red-800 to-brand-700 text-white p-6 text-center">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-white text-brand-700 flex items-center justify-center text-3xl shadow-lg mb-3">
           🥩
         </div>
         <h1 class="text-xl font-black tracking-tight">Carnicería Yayis</h1>
-        <p class="text-xs text-brand-200 mt-1">Sistema Integral POS, Envíos, Fiados e Inventario</p>
+        <p class="text-xs text-rose-100 mt-1">Sistema Integral POS, Envíos, Fiados e Inventario</p>
       </div>
       <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
         <div>
