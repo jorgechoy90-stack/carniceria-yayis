@@ -471,9 +471,21 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-5 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-3">
-          <div class="flex justify-between items-center border-b pb-2">
-            <h3 class="font-bold text-slate-800 text-sm">Corte de Caja Diario</h3>
-            <input type="date" id="cash-date-picker" class="border border-slate-200 rounded-lg text-xs px-2 py-1" onchange="loadCashRegisterStatus()">
+          <div class="flex flex-col gap-2 border-b pb-2.5">
+            <div class="flex justify-between items-center">
+              <h3 class="font-bold text-slate-800 text-sm">Corte de Caja (Diario o Multi-Fecha)</h3>
+              <span id="cash-range-badge" class="hidden text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Varios días</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div>
+                <label class="block text-slate-500 font-bold mb-0.5">Desde:</label>
+                <input type="date" id="cash-date-picker" class="w-full border border-slate-200 rounded-lg text-xs px-2 py-1" onchange="syncCashEndDateIfNeeded(); loadCashRegisterStatus();">
+              </div>
+              <div>
+                <label class="block text-slate-500 font-bold mb-0.5">Hasta:</label>
+                <input type="date" id="cash-end-date-picker" class="w-full border border-slate-200 rounded-lg text-xs px-2 py-1" onchange="loadCashRegisterStatus()">
+              </div>
+            </div>
           </div>
           <div class="space-y-2 text-xs">
             <div class="flex justify-between p-2 rounded-lg bg-slate-50">
@@ -1168,6 +1180,7 @@
       reportData: null,
       currentPaymentMethod: 'efectivo',
       currentTicketMeta: null,
+      currentCashData: null,
       posQtyProduct: null,
       posQtyMode: 'kg'
     };
@@ -1205,9 +1218,11 @@
       initClock();
       const today = todayISO();
       const cashDateEl = document.getElementById('cash-date-picker');
+      const cashEndDateEl = document.getElementById('cash-end-date-picker');
       const repStartEl = document.getElementById('rep-start-date');
       const repEndEl = document.getElementById('rep-end-date');
       if (cashDateEl) cashDateEl.value = today;
+      if (cashEndDateEl) cashEndDateEl.value = today;
       if (repStartEl) repStartEl.value = today;
       if (repEndEl) repEndEl.value = today;
 
@@ -2400,7 +2415,16 @@
       const amount = parseFloat(prompt('Monto ($):', '0')) || 0;
       const due_date = prompt('Fecha de vencimiento (YYYY-MM-DD):', todayISO()) || '';
       try {
-        await apiFetch('/api/bills', { method: 'POST', body: JSON.stringify({ name: name.trim(), service_num: service_num.trim(), amount, due_date: due_date.trim(), status: 'green' }) });
+        await apiFetch('/api/bills', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: name.trim(),
+            service_num: service_num.trim(),
+            amount,
+            due_date: due_date.trim(),
+            status: 'green'
+          })
+        });
         await loadAllDataFromPython();
         showToast('Servicio fijo agregado');
       } catch (err) {
@@ -2438,12 +2462,14 @@
           method: 'POST',
           body: JSON.stringify({
             concept: document.getElementById('exp-concept').value.trim(),
-            category: document.getElementById('exp-category').value,
             amount: parseFloat(document.getElementById('exp-amount').value) || 0,
+            category: document.getElementById('exp-category').value,
             person: STATE.user?.full_name || 'Caja 1'
           })
         });
         closeAddExpenseModal();
+        document.getElementById('exp-concept').value = '';
+        document.getElementById('exp-amount').value = '';
         await loadAllDataFromPython();
         showToast('Gasto registrado');
       } catch (err) {
@@ -2451,11 +2477,21 @@
       }
     }
 
+    function syncCashEndDateIfNeeded() {
+      const startEl = document.getElementById('cash-date-picker');
+      const endEl = document.getElementById('cash-end-date-picker');
+      if (startEl && endEl && (!endEl.value || endEl.value < startEl.value)) {
+        endEl.value = startEl.value;
+      }
+    }
+
     async function loadCashRegisterStatus() {
       const dateStr = document.getElementById('cash-date-picker')?.value || todayISO();
+      const endDateStr = document.getElementById('cash-end-date-picker')?.value || dateStr;
       try {
-        const data = await apiFetch(`/api/cash-register?date_str=${dateStr}`);
+        const data = await apiFetch(`/api/cash-register?date_str=${dateStr}&end_date_str=${endDateStr}`);
         STATE.currentCashData = data;
+        document.getElementById('cash-range-badge')?.classList.toggle('hidden', !data.is_range);
         document.getElementById('cash-opening-display').textContent = `$${Number(data.opening_cash).toFixed(2)}`;
         document.getElementById('cash-sales-total').textContent = `+$${Number(data.cash_sales).toFixed(2)}`;
         document.getElementById('transfer-sales-total').textContent = `+$${Number(data.transfer_sales).toFixed(2)}`;
@@ -2467,27 +2503,32 @@
 
     async function previewCashRegisterX() {
       const dateStr = document.getElementById('cash-date-picker')?.value || todayISO();
+      const endDateStr = document.getElementById('cash-end-date-picker')?.value || dateStr;
       try {
-        const res = await apiFetch(`/api/cash-register?date_str=${dateStr}`);
+        const res = await apiFetch(`/api/cash-register?date_str=${dateStr}&end_date_str=${endDateStr}`);
         STATE.currentCashData = res;
-        const statusTxt = res.session?.status === 'closed' ? 'PRELIMINAR (CAJA YA CERRADA)' : 'PRELIMINAR / CORTE X (CAJA ABIERTA)';
+        const isRange = res.is_range;
+        const periodLabel = isRange ? `${res.date_str} al ${res.end_date_str}` : res.date_str;
+        const statusTxt = isRange
+          ? 'PRELIMINAR MULTI-FECHA'
+          : (res.session?.status === 'closed' ? 'PRELIMINAR (CAJA YA CERRADA)' : 'PRELIMINAR / CORTE X (CAJA ABIERTA)');
         const lines = [
-          `Fecha de Corte: ${dateStr}`,
+          `Periodo de Corte: ${periodLabel}`,
           `Tickets Registrados: ${res.sales_count || 0}`,
-          `Fondo Inicial: $${Number(res.opening_cash).toFixed(2)}`,
+          `Fondo Inicial Acumulado: $${Number(res.opening_cash).toFixed(2)}`,
           `(+) Ventas Efectivo: $${Number(res.cash_sales).toFixed(2)}`,
           `(+) Ventas Transferencia: $${Number(res.transfer_sales).toFixed(2)}`,
           `(~) Ventas Fiadas: $${Number(res.credit_sales).toFixed(2)}`,
-          `(-) Gastos del Día (${res.expenses_count || 0}): -$${Number(res.total_expenses).toFixed(2)}`,
+          `(-) Gastos del Periodo (${res.expenses_count || 0}): -$${Number(res.total_expenses).toFixed(2)}`,
           `EFECTIVO ESPERADO EN CAJA: $${Number(res.expected_cash).toFixed(2)}`
         ];
-        if (res.session?.status === 'closed') {
+        if (!isRange && res.session?.status === 'closed') {
           lines.push(`Efectivo Contado al Cierre: $${Number(res.session.counted_cash || 0).toFixed(2)}`);
           lines.push(`Diferencia: $${Number(res.session.difference || 0).toFixed(2)}`);
         }
         openTicketViewer({
-          code: `PRE-${dateStr}`,
-          title: 'CORTE DE CAJA PRELIMINAR (CORTE X)',
+          code: isRange ? `PRE-${res.date_str}_${res.end_date_str}` : `PRE-${res.date_str}`,
+          title: isRange ? 'CORTE DE CAJA ACUMULADO (MULTI-FECHA)' : 'CORTE DE CAJA PRELIMINAR (CORTE X)',
           clientName: STATE.user?.full_name || 'Caja',
           phone: '',
           dateStr: new Date().toLocaleString('es-MX'),
@@ -2502,6 +2543,10 @@
 
     async function openCashStartModal() {
       const dateStr = document.getElementById('cash-date-picker')?.value || todayISO();
+      const endDateStr = document.getElementById('cash-end-date-picker')?.value || dateStr;
+      if (endDateStr !== dateStr) {
+        return showToast('Para iniciar caja selecciona la misma fecha en Desde y Hasta', 'fa-triangle-exclamation');
+      }
       const val = prompt(`Fondo inicial en efectivo para ${dateStr} ($):`, '1500');
       if (val === null) return;
       try {
@@ -2518,13 +2563,42 @@
 
     async function openCashCloseModal() {
       const dateStr = document.getElementById('cash-date-picker')?.value || todayISO();
+      const endDateStr = document.getElementById('cash-end-date-picker')?.value || dateStr;
+      const isRange = endDateStr !== dateStr;
+      const periodLabel = isRange ? `${dateStr} al ${endDateStr}` : dateStr;
       const expected = document.getElementById('expected-cash-drawer').textContent;
-      const val = prompt(`Corte de Caja (${dateStr})\nEfectivo esperado: ${expected}\n\nIngresa el efectivo físico contado en caja ($):`);
+      const val = prompt(`Corte de Caja (${periodLabel})\nEfectivo esperado: ${expected}\n\nIngresa el efectivo físico contado en caja ($):`);
       if (val === null) return;
+      const counted = parseFloat(val) || 0;
       try {
+        if (isRange) {
+          const res = await apiFetch(`/api/cash-register?date_str=${dateStr}&end_date_str=${endDateStr}`);
+          const diff = counted - Number(res.expected_cash || 0);
+          openTicketViewer({
+            code: `CORTE-${dateStr}_${endDateStr}`,
+            title: 'CORTE Z ACUMULADO (VARIAS FECHAS)',
+            clientName: STATE.user?.full_name || 'Caja',
+            phone: '',
+            dateStr: new Date().toLocaleString('es-MX'),
+            lines: [
+              `Periodo: ${periodLabel}`,
+              `Fondo Inicial Acumulado: $${Number(res.opening_cash).toFixed(2)}`,
+              `Ventas Efectivo: $${Number(res.cash_sales).toFixed(2)}`,
+              `Transferencias: $${Number(res.transfer_sales).toFixed(2)}`,
+              `Ventas Fiadas: $${Number(res.credit_sales).toFixed(2)}`,
+              `Gastos del Periodo: -$${Number(res.total_expenses).toFixed(2)}`,
+              `Efectivo Esperado: $${Number(res.expected_cash).toFixed(2)}`,
+              `Efectivo Contado: $${counted.toFixed(2)}`,
+              `Diferencia: $${diff.toFixed(2)}`
+            ],
+            total: res.total_sales,
+            method: 'CORTE MULTI-FECHA'
+          });
+          return;
+        }
         const res = await apiFetch('/api/cash-register/close', {
           method: 'POST',
-          body: JSON.stringify({ date_str: dateStr, counted_cash: parseFloat(val) || 0, notes: 'Corte desde sistema' })
+          body: JSON.stringify({ date_str: dateStr, counted_cash: counted, notes: 'Corte desde sistema' })
         });
         await loadCashRegisterStatus();
         openTicketViewer({
