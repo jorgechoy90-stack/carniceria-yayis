@@ -1,6 +1,5 @@
 import os
-import uuid
-import shutil
+import base64
 from datetime import datetime, timedelta
 from typing import List, Optional
 
@@ -23,7 +22,6 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 720  # 12 horas de turno continuo
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 if DATABASE_URL:
-    # Compatibilidad con enlaces postgres:// de Neon / Render / Supabase y Python 3.14
     if DATABASE_URL.startswith("postgres://"):
         DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
     elif DATABASE_URL.startswith("postgresql://"):
@@ -48,20 +46,20 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     full_name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
-    role = Column(String, nullable=False, default="cajero")  # admin, cajero, reparto
+    role = Column(String, nullable=False, default="cajero")
 
 class Product(Base):
     __tablename__ = "products"
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False)
-    category = Column(String, nullable=False)  # res_puerco, pollo, verduras, abarrotes
-    unit = Column(String, nullable=False)      # kg, pza
+    category = Column(String, nullable=False)
+    unit = Column(String, nullable=False)
     price = Column(Float, nullable=False)
     cost = Column(Float, nullable=False)
     stock = Column(Float, nullable=False)
     min_stock = Column(Float, default=5.0)
     emoji = Column(String, default="🥩")
-    image_url = Column(String, default="")
+    image_url = Column(Text, default="")
 
 class Client(Base):
     __tablename__ = "clients"
@@ -78,7 +76,7 @@ class Sale(Base):
     ticket_code = Column(String, unique=True, index=True)
     created_at = Column(DateTime, default=datetime.now)
     total = Column(Float, nullable=False)
-    method = Column(String, nullable=False)  # efectivo, transferencia, credito
+    method = Column(String, nullable=False)
     client_id = Column(Integer, ForeignKey("clients.id"), nullable=True)
     client_name = Column(String, default="Mostrador")
     cashier_name = Column(String, default="Caja 1")
@@ -94,7 +92,7 @@ class Delivery(Base):
     items = Column(Text, nullable=False)
     amount = Column(Float, nullable=False)
     pay_with = Column(Float, default=0.0)
-    status = Column(String, default="prep")  # prep, transit, done
+    status = Column(String, default="prep")
     driver = Column(String, default="Carlos (Moto 1)")
     created_at = Column(DateTime, default=datetime.now)
     transit_at = Column(DateTime, nullable=True)
@@ -126,7 +124,7 @@ class RecurringBill(Base):
     service_num = Column(String, default="")
     amount = Column(Float, nullable=False)
     due_date = Column(String, default="")
-    status = Column(String, default="green")  # green, yellow, red
+    status = Column(String, default="green")
 
 class Supplier(Base):
     __tablename__ = "suppliers"
@@ -144,7 +142,7 @@ class CashRegisterSession(Base):
     opened_at = Column(DateTime, default=datetime.now)
     opened_by = Column(String, default="Caja 1")
     opening_cash = Column(Float, default=0.0)
-    status = Column(String, default="open")  # open, closed
+    status = Column(String, default="open")
     closed_at = Column(DateTime, nullable=True)
     closed_by = Column(String, default="")
     expected_cash = Column(Float, default=0.0)
@@ -154,11 +152,16 @@ class CashRegisterSession(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# Migraciones ligeras automáticas para bases de datos existentes
-if not DATABASE_URL:
-    with engine.begin() as conn:
+# Asegurar que image_url soporte textos largos en PostgreSQL y SQLite
+with engine.begin() as conn:
+    if DATABASE_URL:
+        try:
+            conn.execute(text("ALTER TABLE products ALTER COLUMN image_url TYPE TEXT"))
+        except Exception:
+            pass
+    else:
         for alter_sql in [
-            "ALTER TABLE products ADD COLUMN image_url VARCHAR DEFAULT ''",
+            "ALTER TABLE products ADD COLUMN image_url TEXT DEFAULT ''",
             "ALTER TABLE deliveries ADD COLUMN pay_with FLOAT DEFAULT 0.0",
             "ALTER TABLE deliveries ADD COLUMN transit_at DATETIME",
             "ALTER TABLE deliveries ADD COLUMN delivered_at DATETIME",
@@ -307,7 +310,7 @@ def require_admin(current_user: User = Depends(get_current_user)):
     return current_user
 
 # ==============================================================================
-# 5. DATOS INICIALES AUTOMÁTICOS (SI LA BD ES NUEVA)
+# 5. DATOS INICIALES AUTOMÁTICOS
 # ==============================================================================
 def seed_initial_data():
     db = SessionLocal()
@@ -456,25 +459,33 @@ def delete_user(user_id: int, admin: User = Depends(require_admin), db: Session 
     return {"message": "Usuario eliminado"}
 
 # ==============================================================================
-# 8. ENDPOINTS DE INVENTARIO Y PRODUCTOS
+# 8. ENDPOINTS DE INVENTARIO Y PRODUCTOS (FOTOS PERMANENTES EN BASE DE DATOS)
 # ==============================================================================
 @app.get("/api/products")
 def get_products(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return db.query(Product).order_by(Product.id.desc()).all()
 
 @app.post("/api/products/upload-image")
-async def upload_product_image(file: UploadFile = File(...), admin: User = Depends(require_admin)):
-    ext = os.path.splitext(file.filename)[1].lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
+async def upload_product_image(file: UploadFile = File(...), current_user: User = Depends(get_current_user)):
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    mime_map = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".gif": "image/gif"
+    }
+    if ext not in mime_map:
         raise HTTPException(status_code=400, detail="Formato de imagen no válido. Usa JPG, PNG o WEBP.")
-    filename = f"prod_{uuid.uuid4().hex[:12]}{ext}"
-    filepath = os.path.join("static", "uploads", filename)
-    with open(filepath, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    return {"image_url": f"/static/uploads/{filename}"}
+    content = await file.read()
+    if len(content) > 2_500_000:
+        raise HTTPException(status_code=400, detail="La imagen es muy pesada (máximo 2.5 MB).")
+    b64 = base64.b64encode(content).decode("utf-8")
+    data_url = f"data:{mime_map[ext]};base64,{b64}"
+    return {"image_url": data_url}
 
 @app.post("/api/products")
-def create_product(payload: ProductCreate, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def create_product(payload: ProductCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     data = payload.dict()
     data["min_stock"] = data.get("min_stock") if data.get("min_stock") is not None else 5.0
     data["emoji"] = data.get("emoji") or "🥩"
@@ -486,7 +497,7 @@ def create_product(payload: ProductCreate, admin: User = Depends(require_admin),
     return prod
 
 @app.put("/api/products/{prod_id}")
-def update_product(prod_id: int, payload: ProductCreate, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def update_product(prod_id: int, payload: ProductCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     prod = db.query(Product).filter(Product.id == prod_id).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
