@@ -117,25 +117,25 @@
 
     <!-- PESTAÑAS DE NAVEGACIÓN -->
     <nav class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto pb-1 text-sm font-medium border-t border-brand-700/50 pt-1">
-      <button onclick="switchTab('pos')" id="tab-pos" class="nav-tab px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-white bg-white/20 border-b-2 border-amber-400 whitespace-nowrap">
+      <button onclick="switchTab('pos')" id="tab-pos" class="nav-tab non-reparto-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-white bg-white/20 border-b-2 border-amber-400 whitespace-nowrap">
         <i class="fa-solid fa-cash-register"></i> Punto de Venta (POS)
       </button>
       <button onclick="switchTab('delivery')" id="tab-delivery" class="nav-tab px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
         <i class="fa-solid fa-motorcycle"></i> Envíos a Domicilio <span id="badge-delivery-count" class="bg-amber-400 text-brand-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
       </button>
-      <button onclick="switchTab('crm')" id="tab-crm" class="nav-tab px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
+      <button onclick="switchTab('crm')" id="tab-crm" class="nav-tab non-reparto-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
         <i class="fa-brands fa-whatsapp text-emerald-300"></i> Clientes & Fiados
       </button>
-      <button onclick="switchTab('inventario')" id="tab-inventario" class="nav-tab px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
+      <button onclick="switchTab('inventario')" id="tab-inventario" class="nav-tab non-reparto-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
         <i class="fa-solid fa-boxes-stacked"></i> Inventario & Mermas
       </button>
-      <button onclick="switchTab('gastos')" id="tab-gastos" class="nav-tab px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
+      <button onclick="switchTab('gastos')" id="tab-gastos" class="nav-tab non-reparto-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
         <i class="fa-solid fa-file-invoice-dollar"></i> Caja & Servicios Fijos
       </button>
-      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab admin-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab admin-only non-reparto-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
         <i class="fa-solid fa-chart-pie"></i> Reporte Remoto
       </button>
-      <button onclick="switchTab('usuarios')" id="tab-usuarios" class="nav-tab admin-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
+      <button onclick="switchTab('usuarios')" id="tab-usuarios" class="nav-tab admin-only non-reparto-only px-3 py-2 rounded-t-lg transition flex items-center gap-2 text-brand-100 hover:text-white hover:bg-white/10 whitespace-nowrap">
         <i class="fa-solid fa-users-gear"></i> Usuarios
       </button>
     </nav>
@@ -270,7 +270,10 @@
           </h2>
           <p class="text-xs text-slate-500">Pedidos en preparación, en ruta y entregados.</p>
         </div>
-        <button onclick="openNewDeliveryModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow transition">
+        <div id="reparto-readonly-banner" class="hidden bg-sky-50 text-sky-800 border border-sky-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-eye"></i> Modo Consulta (Repartidor): Solo visualización
+        </div>
+        <button onclick="openNewDeliveryModal()" class="non-reparto-only bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shadow transition">
           <i class="fa-solid fa-plus"></i> Nuevo Pedido para Entrega
         </button>
       </div>
@@ -963,7 +966,7 @@
           <label class="block font-bold text-slate-700 mb-1">Rol / Permisos:</label>
           <select id="user-role" class="w-full border border-slate-300 rounded-lg p-2">
             <option value="cajero">Cajero (POS, Envíos, Clientes e Inventario)</option>
-            <option value="reparto">Repartidor (Entregas a Domicilio)</option>
+            <option value="reparto">Repartidor (Solo consulta Envíos a Domicilio)</option>
             <option value="admin">Administrador / Dueño (Acceso Total)</option>
           </select>
         </div>
@@ -1137,10 +1140,22 @@
       if (!STATE.user) return;
       document.getElementById('current-user-label').textContent = STATE.user.full_name;
       const isAdmin = STATE.user.role === 'admin';
+      const isReparto = STATE.user.role === 'reparto';
+
       document.querySelectorAll('.admin-only').forEach(el => {
         if (isAdmin) el.classList.remove('hidden');
         else el.classList.add('hidden');
       });
+
+      document.querySelectorAll('.non-reparto-only').forEach(el => {
+        if (isReparto) el.classList.add('hidden');
+        else if (!el.classList.contains('admin-only') || isAdmin) el.classList.remove('hidden');
+      });
+
+      document.getElementById('reparto-readonly-banner')?.classList.toggle('hidden', !isReparto);
+      if (isReparto && STATE.activeTab !== 'delivery') {
+        switchTab('delivery');
+      }
     }
 
     async function loadAllDataFromPython(notify = false) {
@@ -1186,6 +1201,9 @@
     }
 
     function switchTab(tabId) {
+      if (STATE.user && STATE.user.role === 'reparto' && tabId !== 'delivery') {
+        tabId = 'delivery';
+      }
       STATE.activeTab = tabId;
       document.querySelectorAll('.tab-module').forEach(el => el.classList.add('hidden'));
       document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -1473,6 +1491,7 @@
 
     function renderDeliveryCard(d) {
       const timeTxt = d.created_at ? new Date(d.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '';
+      const canManageDelivery = STATE.user && (STATE.user.role === 'admin' || STATE.user.role === 'cajero');
       return `
         <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-2 text-xs">
           <div class="flex justify-between items-start">
@@ -1490,8 +1509,8 @@
               <button onclick="printDeliveryOrder(${d.id})" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-bold" title="Ticket / PDF / WA">
                 <i class="fa-solid fa-receipt"></i>
               </button>
-              ${d.status === 'prep' ? `<button onclick="changeDeliveryStatus(${d.id}, 'transit')" class="px-2 py-1 bg-sky-600 text-white rounded font-bold">Despachar</button>` : ''}
-              ${d.status === 'transit' ? `<button onclick="changeDeliveryStatus(${d.id}, 'done')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold">Entregado</button>` : ''}
+              ${(canManageDelivery && d.status === 'prep') ? `<button onclick="changeDeliveryStatus(${d.id}, 'transit')" class="px-2 py-1 bg-sky-600 text-white rounded font-bold">Despachar</button>` : ''}
+              ${(canManageDelivery && d.status === 'transit') ? `<button onclick="changeDeliveryStatus(${d.id}, 'done')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold">Entregado</button>` : ''}
             </div>
           </div>
         </div>
