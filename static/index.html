@@ -989,6 +989,77 @@
     </div>
   </div>
 
+  <!-- Modal Cantidad / Peso / Monto en Pesos ($) para POS -->
+  <div id="modal-pos-qty" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-brand-800 text-white p-3.5 flex justify-between items-center">
+        <div>
+          <h3 id="pos-qty-prod-name" class="font-bold text-sm leading-tight">Producto</h3>
+          <p id="pos-qty-prod-price" class="text-[11px] text-[#e8d5b7] font-mono mt-0.5">$0.00 / kg</p>
+        </div>
+        <button onclick="closePosQtyModal()" class="text-white/70 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form onsubmit="confirmAddPosProduct(event)" class="p-4 space-y-3 text-xs">
+        <input type="hidden" id="pos-qty-prod-id" value="">
+
+        <!-- Selector de Modo (solo visible en productos por kg) -->
+        <div id="pos-qty-mode-selector" class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" id="btn-mode-kg" onclick="setPosQtyMode('kg')" class="py-2 rounded-lg font-bold transition bg-brand-700 text-white shadow-sm flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-weight-scale"></i> Por Kilogramo (kg)
+          </button>
+          <button type="button" id="btn-mode-mxn" onclick="setPosQtyMode('mxn')" class="py-2 rounded-lg font-bold transition text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-dollar-sign"></i> Por Pesos ($)
+          </button>
+        </div>
+
+        <!-- Entrada por Kilogramos / Piezas -->
+        <div id="pos-qty-kg-section" class="space-y-2">
+          <label id="pos-qty-kg-label" class="block font-bold text-slate-700">Cantidad en Kilogramos (kg):</label>
+          <input type="number" id="pos-qty-kg-input" step="0.001" min="0.001" class="w-full border-2 border-slate-300 focus:border-brand-600 rounded-xl px-3 py-2 text-xl font-mono font-black outline-none" oninput="syncPosQtyFromKg()">
+          <div id="pos-qty-kg-presets" class="grid grid-cols-4 gap-1.5">
+            <button type="button" onclick="setQuickKg(0.25)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded-lg font-mono font-bold">¼ kg</button>
+            <button type="button" onclick="setQuickKg(0.5)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded-lg font-mono font-bold">½ kg</button>
+            <button type="button" onclick="setQuickKg(1)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded-lg font-mono font-bold">1 kg</button>
+            <button type="button" onclick="setQuickKg(2)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded-lg font-mono font-bold">2 kg</button>
+          </div>
+        </div>
+
+        <!-- Entrada por Pesos Monetarios ($) -->
+        <div id="pos-qty-mxn-section" class="hidden space-y-2">
+          <label class="block font-bold text-slate-700">Monto en Pesos que pide el cliente ($):</label>
+          <input type="number" id="pos-qty-mxn-input" step="0.50" min="1" placeholder="Ej. 50 o 100" class="w-full border-2 border-emerald-400 focus:border-emerald-600 rounded-xl px-3 py-2 text-xl font-mono font-black outline-none text-emerald-800" oninput="syncPosQtyFromMxn()">
+          <div class="grid grid-cols-5 gap-1">
+            <button type="button" onclick="setQuickMxn(20)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 py-1.5 rounded-lg font-mono font-bold">$20</button>
+            <button type="button" onclick="setQuickMxn(50)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 py-1.5 rounded-lg font-mono font-bold">$50</button>
+            <button type="button" onclick="setQuickMxn(100)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 py-1.5 rounded-lg font-mono font-bold">$100</button>
+            <button type="button" onclick="setQuickMxn(150)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 py-1.5 rounded-lg font-mono font-bold">$150</button>
+            <button type="button" onclick="setQuickMxn(200)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 py-1.5 rounded-lg font-mono font-bold">$200</button>
+          </div>
+        </div>
+
+        <!-- Resumen de conversión en tiempo real -->
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center">
+          <div>
+            <div class="text-[10px] font-bold text-amber-800 uppercase">Peso / Cantidad</div>
+            <div id="pos-qty-summary-weight" class="font-mono font-bold text-sm text-slate-800">1.000 kg</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-amber-800 uppercase">Importe</div>
+            <div id="pos-qty-summary-total" class="font-mono font-black text-lg text-brand-700">$0.00</div>
+          </div>
+        </div>
+
+        <div class="pt-1 flex gap-2">
+          <button type="button" onclick="closePosQtyModal()" class="w-1/3 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold">Cancelar</button>
+          <button type="submit" class="w-2/3 py-2.5 bg-brand-700 hover:bg-brand-800 text-white rounded-xl font-bold shadow flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-cart-plus"></i> Agregar al Ticket
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold hidden z-50 flex items-center gap-2">
     <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
@@ -1012,7 +1083,9 @@
       users: [],
       reportData: null,
       currentPaymentMethod: 'efectivo',
-      currentTicketMeta: null
+      currentTicketMeta: null,
+      posQtyProduct: null,
+      posQtyMode: 'kg'
     };
 
     function todayISO() {
@@ -1274,15 +1347,118 @@
     function promptAddToCart(prodId) {
       const product = STATE.products.find(p => p.id === prodId);
       if (!product) return;
-      const qtyInput = prompt(`¿Cantidad de "${product.name}"? ($${product.price}/${product.unit})`, product.unit === 'kg' ? '1.000' : '1');
-      if (qtyInput === null) return;
-      const qty = parseFloat(qtyInput);
+      STATE.posQtyProduct = product;
+      document.getElementById('pos-qty-prod-id').value = product.id;
+      document.getElementById('pos-qty-prod-name').textContent = product.name;
+      document.getElementById('pos-qty-prod-price').textContent = `$${Number(product.price).toFixed(2)} / ${product.unit}`;
+
+      const isKg = product.unit === 'kg';
+      document.getElementById('pos-qty-mode-selector').classList.toggle('hidden', !isKg);
+      document.getElementById('pos-qty-kg-presets').classList.toggle('hidden', !isKg);
+      document.getElementById('pos-qty-kg-label').textContent = isKg ? 'Cantidad en Kilogramos (kg):' : 'Cantidad en Piezas (pza):';
+      document.getElementById('pos-qty-kg-input').step = isKg ? '0.001' : '1';
+      document.getElementById('pos-qty-kg-input').min = isKg ? '0.001' : '1';
+      document.getElementById('pos-qty-kg-input').value = isKg ? '1.000' : '1';
+      document.getElementById('pos-qty-mxn-input').value = Number(product.price).toFixed(2);
+
+      setPosQtyMode('kg');
+      document.getElementById('modal-pos-qty').classList.remove('hidden');
+      setTimeout(() => {
+        const inp = document.getElementById('pos-qty-kg-input');
+        inp.focus();
+        inp.select();
+      }, 50);
+    }
+
+    function closePosQtyModal() {
+      document.getElementById('modal-pos-qty').classList.add('hidden');
+      STATE.posQtyProduct = null;
+    }
+
+    function setPosQtyMode(mode) {
+      STATE.posQtyMode = mode;
+      const btnKg = document.getElementById('btn-mode-kg');
+      const btnMxn = document.getElementById('btn-mode-mxn');
+      const secKg = document.getElementById('pos-qty-kg-section');
+      const secMxn = document.getElementById('pos-qty-mxn-section');
+
+      if (mode === 'mxn') {
+        btnMxn.className = 'py-2 rounded-lg font-bold transition bg-emerald-600 text-white shadow-sm flex items-center justify-center gap-1.5';
+        btnKg.className = 'py-2 rounded-lg font-bold transition text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+        secKg.classList.add('hidden');
+        secMxn.classList.remove('hidden');
+        syncPosQtyFromMxn();
+        setTimeout(() => {
+          const inp = document.getElementById('pos-qty-mxn-input');
+          inp.focus();
+          inp.select();
+        }, 40);
+      } else {
+        btnKg.className = 'py-2 rounded-lg font-bold transition bg-brand-700 text-white shadow-sm flex items-center justify-center gap-1.5';
+        btnMxn.className = 'py-2 rounded-lg font-bold transition text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+        secMxn.classList.add('hidden');
+        secKg.classList.remove('hidden');
+        syncPosQtyFromKg();
+        setTimeout(() => {
+          const inp = document.getElementById('pos-qty-kg-input');
+          inp.focus();
+          inp.select();
+        }, 40);
+      }
+    }
+
+    function setQuickKg(kgVal) {
+      document.getElementById('pos-qty-kg-input').value = kgVal.toFixed(3);
+      syncPosQtyFromKg();
+    }
+
+    function setQuickMxn(mxnVal) {
+      document.getElementById('pos-qty-mxn-input').value = mxnVal.toFixed(2);
+      syncPosQtyFromMxn();
+    }
+
+    function syncPosQtyFromKg() {
+      const p = STATE.posQtyProduct;
+      if (!p) return;
+      const qty = Math.max(0, parseFloat(document.getElementById('pos-qty-kg-input').value) || 0);
+      const total = qty * Number(p.price);
+      document.getElementById('pos-qty-mxn-input').value = total > 0 ? total.toFixed(2) : '';
+      document.getElementById('pos-qty-summary-weight').textContent = p.unit === 'kg' ? `${qty.toFixed(3)} kg` : `${qty} pza`;
+      document.getElementById('pos-qty-summary-total').textContent = `$${total.toFixed(2)}`;
+    }
+
+    function syncPosQtyFromMxn() {
+      const p = STATE.posQtyProduct;
+      if (!p) return;
+      const mxn = Math.max(0, parseFloat(document.getElementById('pos-qty-mxn-input').value) || 0);
+      const price = Number(p.price) || 1;
+      const qty = mxn / price;
+      document.getElementById('pos-qty-kg-input').value = qty > 0 ? qty.toFixed(3) : '';
+      document.getElementById('pos-qty-summary-weight').textContent = `${qty.toFixed(3)} kg`;
+      document.getElementById('pos-qty-summary-total').textContent = `$${mxn.toFixed(2)}`;
+    }
+
+    function confirmAddPosProduct(e) {
+      e.preventDefault();
+      const product = STATE.posQtyProduct;
+      if (!product) return;
+
+      let qty = parseFloat(document.getElementById('pos-qty-kg-input').value);
+      if (STATE.posQtyMode === 'mxn' && product.unit === 'kg') {
+        const mxn = parseFloat(document.getElementById('pos-qty-mxn-input').value);
+        if (isNaN(mxn) || mxn <= 0) return showToast('Ingresa un monto en pesos válido', 'fa-triangle-exclamation');
+        qty = parseFloat((mxn / Number(product.price)).toFixed(4));
+      }
+
       if (isNaN(qty) || qty <= 0) return showToast('Cantidad inválida', 'fa-triangle-exclamation');
 
       const existing = STATE.cart.find(i => i.id === product.id);
-      if (existing) existing.quantity += qty;
+      if (existing) existing.quantity = parseFloat((existing.quantity + qty).toFixed(4));
       else STATE.cart.push({ id: product.id, name: product.name, price: product.price, unit: product.unit, quantity: qty, emoji: product.emoji || '🥩' });
+
+      closePosQtyModal();
       renderCart();
+      showToast(`Agregado: ${product.name}`);
     }
 
     function renderCart() {
