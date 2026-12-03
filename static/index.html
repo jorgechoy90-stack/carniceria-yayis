@@ -228,14 +228,23 @@
         </div>
 
         <div class="p-3 bg-amber-50/50 border-b border-amber-100 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 text-xs text-amber-900 w-full">
+          <div class="flex items-center gap-2 text-xs text-amber-900 w-full relative">
             <i class="fa-solid fa-user-tag text-amber-600"></i>
-            <span class="font-medium">Cliente:</span>
-            <select id="cart-client-select" class="bg-white border border-amber-200 rounded-lg text-xs py-1 px-2 flex-1 font-medium">
-              <option value="mostrador">Mostrador / Público General</option>
-            </select>
+            <span class="font-medium whitespace-nowrap">Cliente:</span>
+            <input type="hidden" id="cart-client-select" value="mostrador">
+            <div class="relative flex-1">
+              <input type="text" id="cart-client-search" value="Mostrador / Público General" placeholder="Escribe nombre o alias..." autocomplete="off"
+                onfocus="openCartClientDropdown(true)"
+                oninput="filterCartClientDropdown()"
+                class="w-full bg-white border border-amber-200 focus:border-brand-600 rounded-lg text-xs py-1.5 pl-2.5 pr-6 font-medium text-slate-800 outline-none">
+              <button type="button" onclick="resetCartClientToMostrador()" title="Volver a Mostrador / Público General"
+                class="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-[11px] px-1">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+              <div id="cart-client-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-48 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+            </div>
           </div>
-          <button onclick="openNewClientModal()" class="text-xs bg-amber-200/70 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-lg font-bold whitespace-nowrap">+ Nuevo</button>
+          <button onclick="openNewClientModal()" class="text-xs bg-amber-200/70 hover:bg-amber-200 text-amber-900 px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap">+ Nuevo</button>
         </div>
 
         <div id="cart-items" class="flex-1 overflow-y-auto max-h-[38vh] p-3 space-y-2"></div>
@@ -1743,7 +1752,7 @@
       document.getElementById('pay-total-display').textContent = `$${total.toFixed(2)}`;
       const sel = document.getElementById('cart-client-select');
       const clientObj = sel.value === 'mostrador' ? null : STATE.clients.find(c => String(c.id) === String(sel.value));
-      const clientName = clientObj ? clientObj.name : (sel.options[sel.selectedIndex]?.text || 'Mostrador');
+      const clientName = clientObj ? clientObj.name : 'Mostrador / Público General';
       document.getElementById('credit-client-name').textContent = clientName;
 
       if (method === 'credito' && sel.value === 'mostrador') {
@@ -1817,7 +1826,7 @@
       if (!STATE.cart.length) return showToast('El carrito está vacío', 'fa-triangle-exclamation');
       const sel = document.getElementById('cart-client-select');
       const clientObj = sel.value === 'mostrador' ? null : STATE.clients.find(c => String(c.id) === String(sel.value));
-      const clientName = clientObj ? clientObj.name : (sel.options[sel.selectedIndex]?.text || 'Mostrador');
+      const clientName = clientObj ? clientObj.name : 'Mostrador / Público General';
       openTicketViewer({
         code: 'COMANDA',
         title: 'COMANDA DE TABLAJERÍA / ASADO',
@@ -2028,38 +2037,137 @@
     /* ---------------- CLIENTES & FIADOS ---------------- */
     function populateClientSelects() {
       const opts = STATE.clients.map(c => `<option value="${c.id}">${c.name}${c.alias ? ` [${c.alias}]` : ''} ${c.debt > 0 ? `(Debe: $${Number(c.debt).toFixed(2)})` : ''}</option>`).join('');
-      const cartSel = document.getElementById('cart-client-select');
       const delivSel = document.getElementById('deliv-client-select');
-      if (cartSel) cartSel.innerHTML = `<option value="mostrador">Mostrador / Público General</option>` + opts;
       if (delivSel) delivSel.innerHTML = `<option value="">-- Escribir cliente nuevo abajo --</option>` + opts;
+
+      const hiddenCart = document.getElementById('cart-client-select');
+      const searchCart = document.getElementById('cart-client-search');
+      if (hiddenCart && searchCart) {
+        if (hiddenCart.value === 'mostrador' || !hiddenCart.value) {
+          hiddenCart.value = 'mostrador';
+          searchCart.value = 'Mostrador / Público General';
+        } else {
+          const found = STATE.clients.find(c => String(c.id) === String(hiddenCart.value));
+          if (found) {
+            searchCart.value = `${found.name}${found.alias ? ` [${found.alias}]` : ''}`;
+          } else {
+            hiddenCart.value = 'mostrador';
+            searchCart.value = 'Mostrador / Público General';
+          }
+        }
+      }
     }
 
-    function getClientBirthdayStatus(birthdayStr) {
-      if (!birthdayStr || birthdayStr.length < 10) return { isToday: false, isUpcoming: false, daysLeft: null };
-      const parts = birthdayStr.split('-');
-      if (parts.length !== 3) return { isToday: false, isUpcoming: false, daysLeft: null };
-      const bMonth = parseInt(parts[1], 10);
-      const bDay = parseInt(parts[2], 10);
+    function openCartClientDropdown(selectAll = false) {
+      const searchEl = document.getElementById('cart-client-search');
+      if (selectAll && searchEl) {
+        searchEl.select();
+      }
+      renderCartClientDropdown('');
+      document.getElementById('cart-client-dropdown')?.classList.remove('hidden');
+    }
+
+    function filterCartClientDropdown() {
+      const q = (document.getElementById('cart-client-search')?.value || '').trim();
+      renderCartClientDropdown(q);
+      document.getElementById('cart-client-dropdown')?.classList.remove('hidden');
+    }
+
+    function renderCartClientDropdown(query) {
+      const dd = document.getElementById('cart-client-dropdown');
+      if (!dd) return;
+      const q = query.toLowerCase();
+      const isDefaultText = q === 'mostrador / público general';
+      const filtered = (!q || isDefaultText)
+        ? STATE.clients
+        : STATE.clients.filter(c =>
+            (c.name || '').toLowerCase().includes(q) ||
+            (c.alias || '').toLowerCase().includes(q) ||
+            (c.phone || '').includes(q)
+          );
+
+      let html = `
+        <button type="button" onmousedown="selectCartClient('mostrador')" class="w-full text-left px-3 py-2 text-xs hover:bg-amber-50 font-bold text-slate-700 flex items-center justify-between">
+          <span>Mostrador / Público General</span>
+          <span class="text-[10px] text-slate-400">Default</span>
+        </button>
+      `;
+
+      if (filtered.length === 0) {
+        html += `<div class="px-3 py-2.5 text-[11px] text-slate-400 text-center">No se encontró ningún cliente con "${query}".</div>`;
+      } else {
+        html += filtered.map(c => `
+          <button type="button" onmousedown="selectCartClient(${c.id})" class="w-full text-left px-3 py-2 text-xs hover:bg-brand-50 transition flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-800">${c.name}</div>
+              ${c.alias ? `<div class="text-[10px] text-indigo-700 font-semibold"><i class="fa-solid fa-tag text-[9px] mr-1"></i>Alias: ${c.alias}</div>` : ''}
+            </div>
+            ${Number(c.debt) > 0 ? `<span class="text-[10px] font-mono font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">Debe $${Number(c.debt).toFixed(2)}</span>` : ''}
+          </button>
+        `).join('');
+      }
+      dd.innerHTML = html;
+    }
+
+    function selectCartClient(val) {
+      const hiddenEl = document.getElementById('cart-client-select');
+      const searchEl = document.getElementById('cart-client-search');
+      const dd = document.getElementById('cart-client-dropdown');
+      if (val === 'mostrador') {
+        hiddenEl.value = 'mostrador';
+        searchEl.value = 'Mostrador / Público General';
+      } else {
+        const c = STATE.clients.find(x => String(x.id) === String(val));
+        if (c) {
+          hiddenEl.value = String(c.id);
+          searchEl.value = `${c.name}${c.alias ? ` [${c.alias}]` : ''}`;
+        }
+      }
+      dd?.classList.add('hidden');
+    }
+
+    function resetCartClientToMostrador() {
+      selectCartClient('mostrador');
+    }
+
+    document.addEventListener('click', (ev) => {
+      const dd = document.getElementById('cart-client-dropdown');
+      const searchEl = document.getElementById('cart-client-search');
+      if (dd && searchEl && !dd.contains(ev.target) && ev.target !== searchEl) {
+        dd.classList.add('hidden');
+        const hiddenEl = document.getElementById('cart-client-select');
+        if (hiddenEl && hiddenEl.value === 'mostrador') {
+          searchEl.value = 'Mostrador / Público General';
+        }
+      }
+    });
+
+    function getClientBirthdayStatus(bdayStr) {
+      if (!bdayStr || bdayStr.length < 10) return { isToday: false, isUpcoming: false, daysLeft: null };
+      const parts = bdayStr.split('-');
+      if (parts.length < 3) return { isToday: false, isUpcoming: false, daysLeft: null };
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      if (!m || !d) return { isToday: false, isUpcoming: false, daysLeft: null };
 
       const now = new Date();
       now.setHours(0, 0, 0, 0);
-      let nextBday = new Date(now.getFullYear(), bMonth - 1, bDay);
+      let nextBday = new Date(now.getFullYear(), m - 1, d);
       if (nextBday < now) {
-        nextBday = new Date(now.getFullYear() + 1, bMonth - 1, bDay);
+        nextBday = new Date(now.getFullYear() + 1, m - 1, d);
       }
       const diffDays = Math.round((nextBday - now) / (1000 * 60 * 60 * 24));
-      return {
-        isToday: diffDays === 0,
-        isUpcoming: diffDays > 0 && diffDays <= 5,
-        daysLeft: diffDays
-      };
+      if (diffDays === 0) return { isToday: true, isUpcoming: false, daysLeft: 0 };
+      if (diffDays > 0 && diffDays <= 5) return { isToday: false, isUpcoming: true, daysLeft: diffDays };
+      return { isToday: false, isUpcoming: false, daysLeft: diffDays };
     }
 
     function renderCrmClients() {
       const tbody = document.getElementById('crm-clients-tbody');
+      if (!tbody) return;
       const search = (document.getElementById('crm-search')?.value || '').toLowerCase();
       const filtered = STATE.clients.filter(c =>
-        c.name.toLowerCase().includes(search) ||
+        (c.name || '').toLowerCase().includes(search) ||
         (c.alias || '').toLowerCase().includes(search) ||
         (c.phone || '').includes(search)
       );
@@ -2068,8 +2176,9 @@
       const todayBdays = [];
       STATE.clients.forEach(c => {
         totalDebt += Number(c.debt || 0);
-        const st = getClientBirthdayStatus(c.birthday);
-        if (st.isToday) todayBdays.push(c);
+        if (getClientBirthdayStatus(c.birthday).isToday) {
+          todayBdays.push(c);
+        }
       });
 
       document.getElementById('total-debt-label').textContent = `$${totalDebt.toFixed(2)}`;
