@@ -44,14 +44,18 @@
 <body class="bg-rose-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
   <!-- PANTALLA DE LOGIN (VISIBLE POR DEFECTO HASTA INICIAR SESIÓN) -->
-  <div id="login-screen" class="fixed inset-0 bg-gradient-to-br from-red-900 via-brand-800 to-rose-700 z-50 flex items-center justify-center p-4">
+  <div id="login-screen" class="fixed inset-0 bg-gradient-to-br from-red-950 via-[#9e1416] to-red-800 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-white/20">
-      <div class="bg-gradient-to-r from-red-800 to-brand-700 text-white p-6 text-center">
-        <div class="w-16 h-16 mx-auto rounded-2xl bg-white text-brand-700 flex items-center justify-center text-3xl shadow-lg mb-3">
-          🥩
+      <div class="bg-[#9e1416] text-white p-6 text-center">
+        <div class="w-28 h-28 mx-auto rounded-2xl bg-[#9e1416] border-2 border-[#e8d5b7]/40 flex items-center justify-center shadow-lg mb-3 overflow-hidden">
+          <img src="/static/logo.jpeg" alt="Carnicería Yayis" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+          <div class="hidden flex flex-col items-center justify-center p-2 text-[#e8d5b7]">
+            <svg viewBox="0 0 120 90" class="w-16 h-12 fill-current"><path d="M12 10c-4 14 2 28 18 33l6 2-8 6 12 4 4 17c1 4 4 6 8 6h16c4 0 7-2 8-6l4-17 12-4-8-6 6-2c16-5 22-19 18-33-2 10-10 16-22 16H34C22 26 14 20 12 10zm32 28h32l-4 24H48l-4-24z"/></svg>
+            <span class="text-[11px] font-black text-white tracking-wider mt-0.5">YAYIS</span>
+          </div>
         </div>
         <h1 class="text-xl font-black tracking-tight">Carnicería Yayis</h1>
-        <p class="text-xs text-rose-100 mt-1">Sistema Integral POS, Envíos, Fiados e Inventario</p>
+        <p class="text-xs text-[#e8d5b7] mt-1 font-medium">Res, Puerco y Pollo · Sistema Integral POS</p>
       </div>
       <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
         <div>
@@ -77,18 +81,21 @@
   <div id="app-shell" class="hidden flex-1 flex flex-col">
 
   <!-- ENCABEZADO SUPERIOR -->
-  <header class="bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white shadow-lg sticky top-0 z-40">
+  <header class="bg-gradient-to-r from-[#7f0f11] via-[#9e1416] to-brand-700 text-white shadow-lg sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-white text-brand-700 flex items-center justify-center font-black shadow-md text-xl">
-          🥩
+        <div class="w-11 h-11 rounded-xl bg-[#9e1416] border border-[#e8d5b7]/40 flex items-center justify-center font-black shadow-md overflow-hidden shrink-0">
+          <img src="/static/logo.jpeg" alt="Carnicería Yayis" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+          <div class="hidden text-[#e8d5b7] flex items-center justify-center w-full h-full">
+            <svg viewBox="0 0 120 90" class="w-7 h-6 fill-current"><path d="M12 10c-4 14 2 28 18 33l6 2-8 6 12 4 4 17c1 4 4 6 8 6h16c4 0 7-2 8-6l4-17 12-4-8-6 6-2c16-5 22-19 18-33-2 10-10 16-22 16H34C22 26 14 20 12 10zm32 28h32l-4 24H48l-4-24z"/></svg>
+          </div>
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
             Carnicería Yayis
             <span class="text-[10px] font-normal uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.5 rounded-full">Servidor Nube</span>
           </h1>
-          <p class="text-xs text-brand-200 hidden sm:block">Cortes Finos, Pollo Asado, Abarrotes y Envíos</p>
+          <p class="text-xs text-[#e8d5b7] hidden sm:block">Res, Puerco y Pollo · POS y Envíos</p>
         </div>
       </div>
 
