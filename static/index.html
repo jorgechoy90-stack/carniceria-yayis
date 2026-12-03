@@ -84,22 +84,11 @@
   <header class="bg-gradient-to-r from-[#7f0f11] via-[#9e1416] to-brand-700 text-white shadow-lg sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-xl bg-[#9e1416] border border-[#e8d5b7]/40 flex items-center justify-center font-black shadow-md overflow-hidden shrink-0">
-          <img src="/static/logo.jpeg" alt="Carnicería Yayis" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
-          <div class="hidden text-[#e8d5b7] flex items-center justify-center w-full h-full">
-            <svg viewBox="0 0 120 90" class="w-7 h-6 fill-current"><path d="M12 10c-4 14 2 28 18 33l6 2-8 6 12 4 4 17c1 4 4 6 8 6h16c4 0 7-2 8-6l4-17 12-4-8-6 6-2c16-5 22-19 18-33-2 10-10 16-22 16H34C22 26 14 20 12 10zm32 28h32l-4 24H48l-4-24z"/></svg>
-          </div>
+        <div id="topbar-stock-alert" class="hidden sm:flex items-center gap-2 px-3 py-1 bg-rose-500/30 text-rose-100 border border-rose-300/40 rounded-lg text-xs cursor-pointer hover:bg-rose-500/40 transition" onclick="switchTab('inventario')">
+          <i class="fa-solid fa-box-open text-amber-300 animate-bounce"></i>
+          <span><strong id="low-stock-topbar-count">0</strong> alerta(s) stock</span>
         </div>
-        <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
-            Carnicería Yayis
-            <span class="text-[10px] font-normal uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-1.5 py-0.5 rounded-full">Servidor Nube</span>
-          </h1>
-          <p class="text-xs text-[#e8d5b7] hidden sm:block">Res, Puerco y Pollo · POS y Envíos</p>
-        </div>
-      </div>
 
-      <div class="flex items-center gap-3">
         <div id="topbar-bill-alert" class="hidden sm:flex items-center gap-2 px-3 py-1 bg-amber-500/20 text-amber-200 border border-amber-400/30 rounded-lg text-xs cursor-pointer hover:bg-amber-500/30 transition" onclick="switchTab('gastos')">
           <i class="fa-solid fa-triangle-exclamation text-amber-300 animate-pulse"></i>
           <span><strong id="urgent-bills-count">0</strong> pago por vencer</span>
@@ -198,6 +187,15 @@
           <i class="fa-solid fa-magnifying-glass text-slate-400 pl-2"></i>
           <input type="text" id="pos-search" placeholder="Buscar corte, pollo, verdura o refresco..." class="w-full text-sm outline-none px-2 py-1 text-slate-700" oninput="renderProductGrid()">
           <button onclick="document.getElementById('pos-search').value=''; renderProductGrid();" class="text-xs text-slate-400 hover:text-slate-600 px-2 py-1">Limpiar</button>
+        </div>
+
+        <!-- Aviso de Stock Bajo o Agotado en POS -->
+        <div id="pos-stock-alert-banner" class="hidden p-3 rounded-xl border text-xs flex items-center justify-between gap-2 shadow-sm">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-base"></i>
+            <span id="pos-stock-alert-text" class="font-bold"></span>
+          </div>
+          <button onclick="switchTab('inventario')" class="underline font-black whitespace-nowrap">Ver Inventario</button>
         </div>
 
         <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto max-h-[60vh] pr-1 pb-4"></div>
@@ -402,6 +400,21 @@
     <!-- 4. INVENTARIO & MERMAS                     -->
     <!-- ========================================== -->
     <section id="module-inventario" class="tab-module hidden flex-1 flex flex-col gap-4">
+      <!-- Banner de Alerta de Existencias en Inventario -->
+      <div id="inv-stock-alert-banner" class="hidden p-3.5 rounded-2xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-boxes-stacked text-lg"></i>
+          <div>
+            <div id="inv-stock-alert-title" class="font-black text-sm">Alerta de Inventario</div>
+            <div id="inv-stock-alert-detail" class="text-[11px] opacity-90"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] font-bold">
+          <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white">🔴 Agotado</span>
+          <span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950">🟡 Stock Bajo</span>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col gap-3">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b pb-3">
@@ -1410,7 +1423,76 @@
       renderProductGrid();
     }
 
+    function evaluateProductStock(p) {
+      const stock = Number(p.stock || 0);
+      const minStock = Number(p.min_stock ?? 5);
+      if (stock <= 0) {
+        return { level: 'out', label: 'AGOTADO', stock };
+      }
+      if (stock <= minStock) {
+        return { level: 'low', label: 'STOCK BAJO', stock };
+      }
+      return { level: 'ok', label: 'DISPONIBLE', stock };
+    }
+
+    function updateGlobalStockAlerts() {
+      const outItems = STATE.products.filter(p => Number(p.stock || 0) <= 0);
+      const lowItems = STATE.products.filter(p => {
+        const s = Number(p.stock || 0);
+        const m = Number(p.min_stock ?? 5);
+        return s > 0 && s <= m;
+      });
+      const totalAlerts = outItems.length + lowItems.length;
+
+      const topBadge = document.getElementById('topbar-stock-alert');
+      const topCount = document.getElementById('low-stock-topbar-count');
+      if (topBadge && topCount) {
+        topCount.textContent = totalAlerts;
+        topBadge.classList.toggle('hidden', totalAlerts === 0);
+      }
+
+      const posBanner = document.getElementById('pos-stock-alert-banner');
+      const posText = document.getElementById('pos-stock-alert-text');
+      if (posBanner && posText) {
+        if (totalAlerts === 0) {
+          posBanner.classList.add('hidden');
+        } else {
+          posBanner.classList.remove('hidden');
+          if (outItems.length > 0) {
+            posBanner.className = 'p-3 rounded-xl border bg-rose-50 border-rose-300 text-rose-800 text-xs flex items-center justify-between gap-2 shadow-sm';
+            posText.textContent = `🔴 ${outItems.length} producto(s) agotado(s) y 🟡 ${lowItems.length} con stock bajo.`;
+          } else {
+            posBanner.className = 'p-3 rounded-xl border bg-amber-50 border-amber-300 text-amber-900 text-xs flex items-center justify-between gap-2 shadow-sm';
+            posText.textContent = `🟡 Aviso: ${lowItems.length} producto(s) tienen stock bajo (${lowItems.map(x => x.name).slice(0, 3).join(', ')}).`;
+          }
+        }
+      }
+
+      const invBanner = document.getElementById('inv-stock-alert-banner');
+      const invTitle = document.getElementById('inv-stock-alert-title');
+      const invDetail = document.getElementById('inv-stock-alert-detail');
+      if (invBanner && invTitle && invDetail) {
+        if (totalAlerts === 0) {
+          invBanner.classList.add('hidden');
+        } else {
+          invBanner.classList.remove('hidden');
+          if (outItems.length > 0) {
+            invBanner.className = 'p-3.5 rounded-2xl border bg-rose-50 border-rose-400 text-rose-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm';
+            invTitle.textContent = `¡Atención! Hay ${outItems.length} producto(s) AGOTADO(S) y ${lowItems.length} con STOCK BAJO`;
+          } else {
+            invBanner.className = 'p-3.5 rounded-2xl border bg-amber-50 border-amber-400 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm';
+            invTitle.textContent = `Aviso de Reposición: ${lowItems.length} producto(s) con STOCK BAJO`;
+          }
+          const parts = [];
+          if (outItems.length) parts.push(`Agotados: ${outItems.map(x => x.name).join(', ')}`);
+          if (lowItems.length) parts.push(`Stock bajo: ${lowItems.map(x => `${x.name} (${Number(x.stock).toFixed(x.unit === 'kg' ? 3 : 0)} ${x.unit})`).join(', ')}`);
+          invDetail.textContent = parts.join(' · ');
+        }
+      }
+    }
+
     function renderProductGrid() {
+      updateGlobalStockAlerts();
       const grid = document.getElementById('product-grid');
       const search = (document.getElementById('pos-search').value || '').toLowerCase();
       const filtered = STATE.products.filter(p => {
@@ -1423,42 +1505,72 @@
         return;
       }
 
-      grid.innerHTML = filtered.map(p => `
-        <div onclick="promptAddToCart(${p.id})" class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm hover:border-brand-500 cursor-pointer transition flex flex-col justify-between">
+      grid.innerHTML = filtered.map(p => {
+        const st = evaluateProductStock(p);
+        let cardStyle = 'bg-white border-slate-200 hover:border-brand-500 cursor-pointer';
+        let stockTextStyle = 'text-slate-500';
+        let statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${p.unit === 'kg' ? 'bg-slate-100 text-slate-700' : 'bg-sky-100 text-sky-800'}">${p.unit === 'kg' ? 'POR KG' : 'PIEZA'}</span>`;
+
+        if (st.level === 'out') {
+          cardStyle = 'bg-rose-50 border-rose-400 ring-1 ring-rose-300 opacity-85 cursor-not-allowed';
+          stockTextStyle = 'text-rose-700 font-black';
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-white">SIN STOCK</span>`;
+        } else if (st.level === 'low') {
+          cardStyle = 'bg-amber-50 border-amber-400 ring-1 ring-amber-300 hover:border-amber-600 cursor-pointer';
+          stockTextStyle = 'text-amber-800 font-bold';
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-300 text-amber-950">STOCK BAJO</span>`;
+        }
+
+        return `
+        <div onclick="promptAddToCart(${p.id})" class="rounded-2xl p-3 border shadow-sm transition flex flex-col justify-between ${cardStyle}">
           <div class="flex items-start justify-between gap-1">
-            ${p.image_url ? `<img src="${p.image_url}" class="w-12 h-12 object-cover rounded-xl border">` : `<span class="text-2xl p-1 rounded-xl bg-slate-50">${p.emoji || '🥩'}</span>`}
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${p.unit === 'kg' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">
-              ${p.unit === 'kg' ? 'POR KG' : 'PIEZA'}
-            </span>
+            ${p.image_url ? `<img src="${p.image_url}" class="w-12 h-12 object-cover rounded-xl border ${st.level === 'out' ? 'grayscale' : ''}">` : `<span class="text-2xl p-1 rounded-xl bg-white/80">${p.emoji || '🥩'}</span>`}
+            ${statusBadge}
           </div>
           <div class="mt-2">
             <div class="font-bold text-slate-800 text-xs sm:text-sm leading-snug">${p.name}</div>
-            <div class="text-[11px] text-slate-400">Stock: ${Number(p.stock).toFixed(p.unit === 'kg' ? 3 : 0)} ${p.unit}</div>
+            <div class="text-[11px] ${stockTextStyle}">
+              ${st.level === 'out' ? '0.000 ' + p.unit + ' (Agotado)' : 'Stock: ' + Number(p.stock).toFixed(p.unit === 'kg' ? 3 : 0) + ' ' + p.unit}
+            </div>
           </div>
-          <div class="mt-2 pt-2 border-t border-slate-100 flex justify-between items-center">
-            <span class="text-[11px] text-slate-400">Precio</span>
-            <span class="text-sm font-black text-brand-700 font-mono">$${Number(p.price).toFixed(2)}</span>
+          <div class="mt-2 pt-2 border-t border-slate-200/70 flex justify-between items-center">
+            <span class="text-[11px] text-slate-500">${st.level === 'out' ? 'No disponible' : 'Precio'}</span>
+            <span class="text-sm font-black ${st.level === 'out' ? 'text-rose-700' : 'text-brand-700'} font-mono">$${Number(p.price).toFixed(2)}</span>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function promptAddToCart(prodId) {
       const product = STATE.products.find(p => p.id === prodId);
       if (!product) return;
+      const availStock = Number(product.stock || 0);
+      if (availStock <= 0) {
+        return showToast(`"${product.name}" está AGOTADO (0 en stock). No se puede agregar al carrito.`, 'fa-ban');
+      }
+
+      const inCartObj = STATE.cart.find(i => i.id === product.id);
+      const alreadyInCart = inCartObj ? Number(inCartObj.quantity || 0) : 0;
+      const remainingStock = parseFloat((availStock - alreadyInCart).toFixed(4));
+      if (remainingStock <= 0) {
+        return showToast(`Ya agregaste toda la existencia disponible de "${product.name}" (${availStock} ${product.unit}).`, 'fa-triangle-exclamation');
+      }
+
       STATE.posQtyProduct = product;
       document.getElementById('pos-qty-prod-id').value = product.id;
       document.getElementById('pos-qty-prod-name').textContent = product.name;
-      document.getElementById('pos-qty-prod-price').textContent = `$${Number(product.price).toFixed(2)} / ${product.unit}`;
+      document.getElementById('pos-qty-prod-price').textContent = `$${Number(product.price).toFixed(2)} / ${product.unit} · Disp: ${remainingStock.toFixed(product.unit === 'kg' ? 3 : 0)} ${product.unit}`;
 
       const isKg = product.unit === 'kg';
+      const defaultQty = Math.min(1, remainingStock);
       document.getElementById('pos-qty-mode-selector').classList.toggle('hidden', !isKg);
       document.getElementById('pos-qty-kg-presets').classList.toggle('hidden', !isKg);
       document.getElementById('pos-qty-kg-label').textContent = isKg ? 'Cantidad en Kilogramos (kg):' : 'Cantidad en Piezas (pza):';
       document.getElementById('pos-qty-kg-input').step = isKg ? '0.001' : '1';
       document.getElementById('pos-qty-kg-input').min = isKg ? '0.001' : '1';
-      document.getElementById('pos-qty-kg-input').value = isKg ? '1.000' : '1';
-      document.getElementById('pos-qty-mxn-input').value = Number(product.price).toFixed(2);
+      document.getElementById('pos-qty-kg-input').value = isKg ? defaultQty.toFixed(3) : Math.max(1, Math.floor(defaultQty));
+      document.getElementById('pos-qty-mxn-input').value = (defaultQty * Number(product.price)).toFixed(2);
 
       setPosQtyMode('kg');
       document.getElementById('modal-pos-qty').classList.remove('hidden');
@@ -1542,6 +1654,12 @@
       const product = STATE.posQtyProduct;
       if (!product) return;
 
+      const availStock = Number(product.stock || 0);
+      if (availStock <= 0) {
+        closePosQtyModal();
+        return showToast(`"${product.name}" no tiene stock disponible.`, 'fa-ban');
+      }
+
       let qty = parseFloat(document.getElementById('pos-qty-kg-input').value);
       if (STATE.posQtyMode === 'mxn' && product.unit === 'kg') {
         const mxn = parseFloat(document.getElementById('pos-qty-mxn-input').value);
@@ -1552,6 +1670,12 @@
       if (isNaN(qty) || qty <= 0) return showToast('Cantidad inválida', 'fa-triangle-exclamation');
 
       const existing = STATE.cart.find(i => i.id === product.id);
+      const alreadyInCart = existing ? Number(existing.quantity || 0) : 0;
+      if (alreadyInCart + qty > availStock + 0.0001) {
+        const maxCanAdd = Math.max(0, availStock - alreadyInCart);
+        return showToast(`Stock insuficiente. Solo quedan ${maxCanAdd.toFixed(product.unit === 'kg' ? 3 : 0)} ${product.unit} disponibles.`, 'fa-triangle-exclamation');
+      }
+
       if (existing) existing.quantity = parseFloat((existing.quantity + qty).toFixed(4));
       else STATE.cart.push({ id: product.id, name: product.name, price: product.price, unit: product.unit, quantity: qty, emoji: product.emoji || '🥩' });
 
@@ -2092,19 +2216,36 @@
 
     /* ---------------- INVENTARIO & FOTOS ---------------- */
     function renderInventory() {
+      updateGlobalStockAlerts();
       const tbody = document.getElementById('inventory-tbody');
       if (!STATE.products.length) {
         tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Sin productos en inventario.</td></tr>`;
         return;
       }
-      tbody.innerHTML = STATE.products.map(p => `
-        <tr class="hover:bg-slate-50">
+      tbody.innerHTML = STATE.products.map(p => {
+        const st = evaluateProductStock(p);
+        let rowBg = 'hover:bg-slate-50';
+        let badgeHtml = '';
+        let stockColor = 'text-emerald-700';
+        if (st.level === 'out') {
+          rowBg = 'bg-rose-50/90 hover:bg-rose-100/70';
+          stockColor = 'text-rose-700';
+          badgeHtml = `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">AGOTADO</span>`;
+        } else if (st.level === 'low') {
+          rowBg = 'bg-amber-50/90 hover:bg-amber-100/70';
+          stockColor = 'text-amber-800';
+          badgeHtml = `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-300 text-amber-950">STOCK BAJO</span>`;
+        }
+
+        return `
+        <tr class="${rowBg}">
           <td class="p-2.5 font-bold text-slate-800 flex items-center gap-2">
             ${p.image_url ? `<img src="${p.image_url}" class="w-9 h-9 object-cover rounded-lg border">` : `<span class="text-lg">${p.emoji || '🥩'}</span>`}
             <span>${p.name}</span>
+            ${badgeHtml}
           </td>
           <td class="p-2.5 uppercase text-[10px] font-bold text-slate-500">${p.category}</td>
-          <td class="p-2.5 text-right font-mono font-bold">${Number(p.stock).toFixed(p.unit === 'kg' ? 3 : 0)} ${p.unit}</td>
+          <td class="p-2.5 text-right font-mono font-black ${stockColor}">${Number(p.stock).toFixed(p.unit === 'kg' ? 3 : 0)} ${p.unit}</td>
           <td class="p-2.5 text-right font-mono text-slate-500">$${Number(p.cost).toFixed(2)}</td>
           <td class="p-2.5 text-right font-mono font-bold text-brand-700">$${Number(p.price).toFixed(2)}</td>
           <td class="p-2.5 text-center">
@@ -2112,7 +2253,8 @@
             <button onclick="deleteProduct(${p.id})" class="admin-only px-2 py-1 bg-rose-50 text-rose-700 rounded font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
       applyUserPermissions();
     }
 
