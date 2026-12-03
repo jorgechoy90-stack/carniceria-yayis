@@ -516,7 +516,7 @@
             <table class="w-full text-left text-xs text-slate-600">
               <thead class="bg-slate-50 text-slate-700 uppercase font-bold text-[10px]">
                 <tr>
-                  <th class="p-2">Hora</th>
+                  <th class="p-2">Fecha y Hora</th>
                   <th class="p-2">Concepto</th>
                   <th class="p-2">Categoría</th>
                   <th class="p-2 text-right">Monto</th>
@@ -2380,14 +2380,23 @@
     }
 
     function renderExpenses() {
-      document.getElementById('expenses-tbody').innerHTML = STATE.expenses.map(e => `
+      document.getElementById('expenses-tbody').innerHTML = STATE.expenses.map(e => {
+        let dateTimeTxt = '';
+        if (e.created_at) {
+          const dt = new Date(e.created_at);
+          const dPart = dt.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const tPart = dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+          dateTimeTxt = `${dPart} · ${tPart}`;
+        }
+        return `
         <tr>
-          <td class="p-2 font-mono text-[11px] text-slate-500">${e.created_at ? new Date(e.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : ''}</td>
+          <td class="p-2 font-mono text-[11px] text-slate-500 whitespace-nowrap">${dateTimeTxt}</td>
           <td class="p-2 font-bold text-slate-800">${e.concept}</td>
           <td class="p-2 text-slate-500">${e.category}</td>
           <td class="p-2 text-right font-mono font-bold text-rose-600">-$${Number(e.amount).toFixed(2)}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function openAddExpenseModal() { document.getElementById('modal-new-expense').classList.remove('hidden'); }
