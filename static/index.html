@@ -82,8 +82,22 @@
 
   <!-- ENCABEZADO SUPERIOR -->
   <header class="bg-gradient-to-r from-[#7f0f11] via-[#9e1416] to-brand-700 text-white shadow-lg sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between">
-      <div class="flex items-center gap-3">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <!-- Logotipo y Nombre del Negocio -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-11 h-11 rounded-xl bg-[#9e1416] border border-[#e8d5b7]/50 flex items-center justify-center overflow-hidden shadow">
+          <img src="/static/logo.jpeg" alt="Carnicería Yayis" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+          <div class="hidden text-[#e8d5b7] flex flex-col items-center justify-center p-1">
+            <svg viewBox="0 0 120 90" class="w-8 h-6 fill-current"><path d="M12 10c-4 14 2 28 18 33l6 2-8 6 12 4 4 17c1 4 4 6 8 6h16c4 0 7-2 8-6l4-17 12-4-8-6 6-2c16-5 22-19 18-33-2 10-10 16-22 16H34C22 26 14 20 12 10zm32 28h32l-4 24H48l-4-24z"/></svg>
+          </div>
+        </div>
+        <div class="leading-tight">
+          <h1 class="font-black text-base sm:text-lg tracking-tight text-white">Carnicería Yayis</h1>
+          <p class="text-[10px] text-[#e8d5b7] font-semibold uppercase tracking-wider hidden sm:block">Res, Puerco y Pollo · POS</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
         <div id="topbar-stock-alert" class="hidden sm:flex items-center gap-2 px-3 py-1 bg-rose-500/30 text-rose-100 border border-rose-300/40 rounded-lg text-xs cursor-pointer hover:bg-rose-500/40 transition" onclick="switchTab('inventario')">
           <i class="fa-solid fa-box-open text-amber-300 animate-bounce"></i>
           <span><strong id="low-stock-topbar-count">0</strong> alerta(s) stock</span>
