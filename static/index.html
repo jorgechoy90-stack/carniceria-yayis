@@ -430,7 +430,7 @@
         <div class="flex justify-between items-center mb-3">
           <div>
             <h3 class="font-bold text-slate-800 text-base">Semáforo de Servicios Fijos</h3>
-            <p class="text-xs text-slate-500">Control de Luz, Renta, Agua e Internet</p>
+            <p class="text-xs text-slate-500">Control de Luz, Renta, Agua e Internet · 🟢 Al corriente | 🟡 Por vencer (≤ 5 días) | 🔴 Vencido</p>
           </div>
           <button onclick="openNewBillModal()" class="admin-only bg-brand-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold">+ Nuevo Servicio</button>
         </div>
@@ -1819,24 +1819,68 @@
     }
 
     /* ---------------- CAJA Y SERVICIOS FIJOS ---------------- */
+    function evaluateBillStatus(bill) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (bill.due_date && bill.due_date.length === 10 && bill.due_date.includes('-')) {
+        const due = new Date(bill.due_date + 'T00:00:00');
+        const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+        if (diffDays < 0) return { level: 'red', label: `¡VENCIDO (${Math.abs(diffDays)}d)!`, urgent: true };
+        if (diffDays === 0) return { level: 'red', label: '¡VENCE HOY!', urgent: true };
+        if (diffDays <= 5) return { level: 'yellow', label: `¡Vence en ${diffDays} día${diffDays === 1 ? '' : 's'}!`, urgent: true };
+        return { level: 'green', label: 'Al corriente', urgent: false };
+      }
+      if (bill.status === 'red') return { level: 'red', label: '¡VENCIDO!', urgent: true };
+      if (bill.status === 'yellow') return { level: 'yellow', label: '¡Por vencer!', urgent: true };
+      return { level: 'green', label: 'Al corriente', urgent: false };
+    }
+
     function renderBillsGrid() {
       let urgent = 0;
       document.getElementById('bills-grid').innerHTML = STATE.bills.map(b => {
-        if (b.status !== 'green') urgent++;
+        const st = evaluateBillStatus(b);
+        if (st.urgent) urgent++;
+
+        let cardClasses = 'bg-emerald-50/40 border-emerald-200';
+        let badgeClasses = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        if (st.level === 'yellow') {
+          cardClasses = 'bg-amber-50 border-amber-400 ring-1 ring-amber-300';
+          badgeClasses = 'bg-amber-200 text-amber-900 border-amber-400 animate-pulse';
+        } else if (st.level === 'red') {
+          cardClasses = 'bg-rose-50 border-rose-500 ring-2 ring-rose-300';
+          badgeClasses = 'bg-rose-600 text-white border-rose-700 animate-pulse';
+        }
+
         return `
-          <div class="p-3 rounded-xl border bg-slate-50 flex flex-col justify-between gap-2 text-xs">
+          <div class="p-3 rounded-xl border ${cardClasses} flex flex-col justify-between gap-2 text-xs transition">
             <div>
-              <div class="font-bold text-slate-800">${b.name}</div>
-              <div class="text-[11px] text-slate-500 font-mono">${b.service_num}</div>
-              <div class="text-[11px] mt-1 font-semibold">Vence: ${b.due_date}</div>
+              <div class="flex items-start justify-between gap-1">
+                <div class="font-bold text-slate-800 leading-snug">${b.name}</div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${badgeClasses}">
+                  ${st.label}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-500 font-mono mt-0.5">${b.service_num || 'Sin referencia'}</div>
+              <div class="text-[11px] mt-1 font-semibold text-slate-700">Fecha límite: ${b.due_date || 'Sin fecha'}</div>
             </div>
-            <div class="pt-2 border-t flex justify-between items-center">
+            <div class="pt-2 border-t border-slate-200/80 flex justify-between items-center gap-1">
               <span class="font-mono font-black text-sm">$${Number(b.amount).toFixed(2)}</span>
-              <button onclick="payUtilityBill(${b.id})" class="bg-brand-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">Pagar</button>
+              <div class="flex items-center gap-1">
+                <button onclick="editUtilityBill(${b.id})" class="admin-only px-2 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-lg font-bold" title="Editar monto o fecha">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button onclick="deleteUtilityBill(${b.id})" class="admin-only px-2 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg font-bold" title="Eliminar servicio">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+                <button onclick="payUtilityBill(${b.id})" class="bg-brand-700 hover:bg-brand-800 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">
+                  Pagar
+                </button>
+              </div>
             </div>
           </div>
         `;
       }).join('');
+      applyUserPermissions();
       document.getElementById('urgent-bills-count').textContent = urgent;
       document.getElementById('topbar-bill-alert').classList.toggle('hidden', urgent === 0);
     }
@@ -1852,13 +1896,57 @@
       }
     }
 
+    async function editUtilityBill(id) {
+      const b = STATE.bills.find(x => x.id === id);
+      if (!b) return;
+      const name = prompt('Nombre del servicio:', b.name);
+      if (name === null || !name.trim()) return;
+      const service_num = prompt('Número de servicio / Referencia:', b.service_num || '') ?? (b.service_num || '');
+      const amountStr = prompt('Nuevo monto a pagar ($):', Number(b.amount).toFixed(2));
+      if (amountStr === null) return;
+      const amount = parseFloat(amountStr);
+      if (isNaN(amount) || amount < 0) return showToast('Monto inválido', 'fa-triangle-exclamation');
+      const due_date = prompt('Fecha de vencimiento (YYYY-MM-DD):', b.due_date || todayISO()) ?? b.due_date;
+
+      try {
+        await apiFetch(`/api/bills/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: name.trim(),
+            service_num: service_num.trim(),
+            amount,
+            due_date: due_date.trim(),
+            status: b.status || 'green'
+          })
+        });
+        await loadAllDataFromPython();
+        showToast('Servicio fijo actualizado');
+      } catch (err) {
+        showToast(err.message, 'fa-triangle-exclamation');
+      }
+    }
+
+    async function deleteUtilityBill(id) {
+      const b = STATE.bills.find(x => x.id === id);
+      if (!b) return;
+      if (!confirm(`¿Seguro que deseas eliminar el servicio "${b.name}"?`)) return;
+      try {
+        await apiFetch(`/api/bills/${id}`, { method: 'DELETE' });
+        await loadAllDataFromPython();
+        showToast('Servicio fijo eliminado');
+      } catch (err) {
+        showToast(err.message, 'fa-triangle-exclamation');
+      }
+    }
+
     async function openNewBillModal() {
       const name = prompt('Nombre del servicio (ej. Luz CFE):');
       if (!name) return;
+      const service_num = prompt('Número de servicio o referencia (opcional):', '') || '';
       const amount = parseFloat(prompt('Monto ($):', '0')) || 0;
       const due_date = prompt('Fecha de vencimiento (YYYY-MM-DD):', todayISO()) || '';
       try {
-        await apiFetch('/api/bills', { method: 'POST', body: JSON.stringify({ name, amount, due_date, status: 'yellow' }) });
+        await apiFetch('/api/bills', { method: 'POST', body: JSON.stringify({ name: name.trim(), service_num: service_num.trim(), amount, due_date: due_date.trim(), status: 'green' }) });
         await loadAllDataFromPython();
         showToast('Servicio fijo agregado');
       } catch (err) {
