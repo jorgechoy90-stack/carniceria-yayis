@@ -541,6 +541,7 @@
         <div class="flex flex-wrap gap-2">
           <select id="rep-pdf-topic" class="bg-white text-slate-800 text-xs font-bold px-3 py-2 rounded-xl">
             <option value="global">📑 Reporte Global (Todos los Temas)</option>
+            <option value="productos">🥩 Solo Ventas por Producto (Cant. y Monto)</option>
             <option value="ventas">🧾 Solo Ventas Detalladas</option>
             <option value="clientes">👥 Solo Resumen por Cliente</option>
             <option value="repartidores">🏍️ Solo Envíos por Repartidor</option>
@@ -602,6 +603,31 @@
 
       <!-- Tablas de Reporte -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">🥩 Ventas por Producto (Cantidad y Monto)</h3>
+              <p class="text-[11px] text-slate-500">Desglose acumulado por corte/artículo en el día o rango seleccionado</p>
+            </div>
+            <button onclick="downloadProductReportPDFOnly()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 self-start sm:self-auto">
+              <i class="fa-solid fa-file-pdf"></i> Descargar PDF Productos
+            </button>
+          </div>
+          <div class="overflow-x-auto max-h-[38vh]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-[10px] uppercase font-bold sticky top-0">
+                <tr>
+                  <th class="p-2">Producto / Corte</th>
+                  <th class="p-2 text-center">Unidad</th>
+                  <th class="p-2 text-right">Cantidad Vendida</th>
+                  <th class="p-2 text-right">Monto Total ($)</th>
+                </tr>
+              </thead>
+              <tbody id="rep-products-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <h3 class="font-bold text-slate-800 text-sm mb-2">🧾 Ventas del Periodo</h3>
           <div class="overflow-x-auto max-h-[38vh]">
@@ -2526,6 +2552,18 @@
         document.getElementById('rep-kpi-credit').textContent = `$${cred.toFixed(2)}`;
         document.getElementById('rep-kpi-deliveries').textContent = delivs.length;
 
+        const productBreakdown = computeProductSalesBreakdown(sales);
+        STATE.reportData.productBreakdown = productBreakdown;
+
+        document.getElementById('rep-products-tbody').innerHTML = productBreakdown.map(p => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2 font-bold text-slate-800">${p.name}</td>
+            <td class="p-2 text-center uppercase text-[10px] font-bold text-slate-500">${p.unit}</td>
+            <td class="p-2 text-right font-mono font-bold text-slate-700">${p.unit === 'kg' ? p.qty.toFixed(3) + ' kg' : p.qty.toFixed(0) + ' pza'}</td>
+            <td class="p-2 text-right font-mono font-black text-brand-700">$${p.amount.toFixed(2)}</td>
+          </tr>
+        `).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400">Sin productos vendidos en este periodo.</td></tr>`;
+
         document.getElementById('rep-sales-tbody').innerHTML = sales.map(x => `
           <tr>
             <td class="p-2 font-mono font-bold">${x.ticket_code}</td>
@@ -2557,6 +2595,53 @@
       } catch (err) {}
     }
 
+    function computeProductSalesBreakdown(sales) {
+      const map = {};
+      sales.forEach(s => {
+        const raw = (s.items || '').trim();
+        if (!raw) return;
+        const parts = raw.split(/,\s*/);
+        let parsedEntries = [];
+        parts.forEach(part => {
+          const m = part.trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|pza|pz)\s+(.+)$/i);
+          if (m) {
+            const qty = parseFloat(m[1]) || 0;
+            const unit = m[2].toLowerCase() === 'pz' ? 'pza' : m[2].toLowerCase();
+            const name = m[3].trim();
+            const prodObj = STATE.products.find(pr => pr.name.toLowerCase() === name.toLowerCase());
+            const estUnitPrice = prodObj ? Number(prodObj.price) : 0;
+            parsedEntries.push({ name, unit, qty, estAmount: qty * estUnitPrice });
+          }
+        });
+
+        const totalEst = parsedEntries.reduce((acc, e) => acc + e.estAmount, 0);
+        const saleTotal = Number(s.total || 0);
+
+        parsedEntries.forEach(entry => {
+          let lineAmount = entry.estAmount;
+          if (totalEst > 0) {
+            lineAmount = (entry.estAmount / totalEst) * saleTotal;
+          } else if (parsedEntries.length > 0) {
+            lineAmount = saleTotal / parsedEntries.length;
+          }
+          const key = `${entry.name.toLowerCase()}__${entry.unit}`;
+          if (!map[key]) {
+            map[key] = { name: entry.name, unit: entry.unit, qty: 0, amount: 0 };
+          }
+          map[key].qty += entry.qty;
+          map[key].amount += lineAmount;
+        });
+      });
+
+      return Object.values(map).sort((a, b) => b.amount - a.amount);
+    }
+
+    function downloadProductReportPDFOnly() {
+      const sel = document.getElementById('rep-pdf-topic');
+      if (sel) sel.value = 'productos';
+      downloadExecutiveReportPDF();
+    }
+
     function reprintReportSale(saleId) {
       const s = STATE.reportData?.sales?.find(x => x.id === saleId);
       if (!s) return;
@@ -2578,11 +2663,13 @@
       const topic = document.getElementById('rep-pdf-topic').value;
       const sales = rep.sales || [];
       const delivs = rep.deliveries || [];
+      const prodRows = rep.productBreakdown || computeProductSalesBreakdown(sales);
 
       const tot = sales.reduce((a, b) => a + b.total, 0);
       const cash = sales.filter(x => x.method === 'efectivo').reduce((a, b) => a + b.total, 0);
       const trans = sales.filter(x => x.method === 'transferencia').reduce((a, b) => a + b.total, 0);
       const cred = sales.filter(x => x.method === 'credito').reduce((a, b) => a + b.total, 0);
+      const prodGrandTotal = prodRows.reduce((a, b) => a + b.amount, 0);
 
       let filteredSales = sales;
       if (topic === 'fiados') filteredSales = sales.filter(x => x.method === 'credito');
@@ -2620,7 +2707,30 @@
             <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${delivs.length}</td>
           </tr>
         </table>
-        ${topic !== 'repartidores' ? `
+        ${(topic === 'global' || topic === 'productos') ? `
+          <h4 style="margin:8px 0;color:#9e1416;">Ventas por Producto: Cantidad y Monto (${prodRows.length} productos)</h4>
+          <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
+            <tr style="background:#9e1416;color:#fff;">
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Producto / Corte</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:center;">Unidad</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Cantidad Vendida</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Monto Total ($)</th>
+            </tr>
+            ${prodRows.map(p => `
+              <tr>
+                <td style="border:1px solid #cbd5e1;padding:4px;font-weight:bold;">${p.name}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;text-align:center;text-transform:uppercase;">${p.unit}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;text-align:right;">${p.unit === 'kg' ? p.qty.toFixed(3) + ' kg' : p.qty.toFixed(0) + ' pza'}</td>
+                <td style="border:1px solid #cbd5e1;padding:4px;text-align:right;font-weight:bold;">$${p.amount.toFixed(2)}</td>
+              </tr>
+            `).join('') || `<tr><td colspan="4" style="border:1px solid #cbd5e1;padding:6px;text-align:center;">Sin productos vendidos en este periodo</td></tr>`}
+            <tr style="background:#f8fafc;font-weight:bold;">
+              <td colspan="3" style="border:1px solid #cbd5e1;padding:5px;text-align:right;">TOTAL VENTAS POR PRODUCTO:</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;color:#9e1416;">$${prodGrandTotal.toFixed(2)}</td>
+            </tr>
+          </table>
+        ` : ''}
+        ${(topic !== 'repartidores' && topic !== 'productos') ? `
           <h4 style="margin:8px 0;">Detalle de Movimientos (${filteredSales.length})</h4>
           <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
             <tr style="background:#881337;color:#fff;">
