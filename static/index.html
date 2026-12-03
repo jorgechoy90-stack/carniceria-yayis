@@ -104,8 +104,9 @@
           <div id="live-clock" class="text-[10px] opacity-80 font-mono">12:00 PM</div>
         </div>
 
-        <button onclick="logout()" class="bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold transition" title="Cerrar Sesión">
-          <i class="fa-solid fa-power-off"></i>
+        <button onclick="logout(true)" class="bg-rose-950/60 hover:bg-rose-950 text-white border border-white/20 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5" title="Cerrar Sesión">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Salir</span>
         </button>
       </div>
     </div>
@@ -1056,12 +1057,24 @@
       }
     }
 
-    function logout() {
+    function logout(manual = false) {
       STATE.token = '';
       STATE.user = null;
+      STATE.cart = [];
+      STATE.products = [];
+      STATE.clients = [];
+      STATE.deliveries = [];
       localStorage.removeItem('yayis_token');
       localStorage.removeItem('yayis_user');
+      sessionStorage.clear();
+      document.getElementById('login-password').value = '';
+      document.getElementById('login-error').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
+      if (manual) {
+        setTimeout(() => {
+          window.location.href = window.location.pathname;
+        }, 150);
+      }
     }
 
     function applyUserPermissions() {
