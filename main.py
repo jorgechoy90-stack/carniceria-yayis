@@ -63,6 +63,7 @@ class Client(Base):
     __tablename__ = "clients"
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False)
+    alias = Column(String, default="")
     phone = Column(String, nullable=False)
     address = Column(String, default="")
     birthday = Column(String, default="")
@@ -150,11 +151,15 @@ class CashRegisterSession(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# Asegurar que image_url soporte textos largos en PostgreSQL y SQLite
+# Asegurar que image_url y alias existan en PostgreSQL y SQLite
 with engine.begin() as conn:
     if DATABASE_URL:
         try:
             conn.execute(text("ALTER TABLE products ALTER COLUMN image_url TYPE TEXT"))
+        except Exception:
+            pass
+        try:
+            conn.execute(text("ALTER TABLE clients ADD COLUMN alias VARCHAR DEFAULT ''"))
         except Exception:
             pass
     else:
@@ -164,6 +169,7 @@ with engine.begin() as conn:
             "ALTER TABLE deliveries ADD COLUMN transit_at DATETIME",
             "ALTER TABLE deliveries ADD COLUMN delivered_at DATETIME",
             "ALTER TABLE suppliers ADD COLUMN phone VARCHAR DEFAULT ''",
+            "ALTER TABLE clients ADD COLUMN alias VARCHAR DEFAULT ''",
         ]:
             try:
                 conn.execute(text(alter_sql))
@@ -201,6 +207,7 @@ class ProductCreate(BaseModel):
 
 class ClientCreate(BaseModel):
     name: str
+    alias: Optional[str] = ""
     phone: str
     address: Optional[str] = ""
     birthday: Optional[str] = ""
@@ -364,9 +371,9 @@ def seed_initial_data():
 
         if db.query(Client).count() == 0:
             clients = [
-                Client(name="Doña Carmen Rojas", phone="9611234567", address="Col. San José, Calle Central #452", birthday="1985-12-05", debt=340.0),
-                Client(name="Don Roberto Méndez", phone="9619876543", address="Fracc. Las Palmas, Manzana 4 Lote 12", birthday="1979-12-10", debt=950.0),
-                Client(name="Lic. Fernanda Solís", phone="9615551234", address="Av. 5 de Mayo #128, Centro", birthday="1992-06-24", debt=0.0),
+                Client(name="Doña Carmen Rojas", alias="La Sra. de la tienda azul", phone="9611234567", address="Col. San José, Calle Central #452", birthday="1985-12-05", debt=340.0),
+                Client(name="Don Roberto Méndez", alias="Don Beto taller", phone="9619876543", address="Fracc. Las Palmas, Manzana 4 Lote 12", birthday="1979-12-10", debt=950.0),
+                Client(name="Lic. Fernanda Solís", alias="", phone="9615551234", address="Av. 5 de Mayo #128, Centro", birthday="1992-06-24", debt=0.0),
             ]
             db.add_all(clients)
 
@@ -616,6 +623,7 @@ def get_clients(current_user: User = Depends(get_current_user), db: Session = De
 def create_client(payload: ClientCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     client = Client(
         name=payload.name.strip(),
+        alias=(payload.alias or "").strip(),
         phone=payload.phone.strip(),
         address=(payload.address or "").strip(),
         birthday=payload.birthday or "",
@@ -632,6 +640,7 @@ def update_client(client_id: int, payload: ClientCreate, current_user: User = De
     if not client:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
     client.name = payload.name.strip()
+    client.alias = (payload.alias or "").strip()
     client.phone = payload.phone.strip()
     client.address = (payload.address or "").strip()
     client.birthday = payload.birthday or ""
