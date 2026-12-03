@@ -941,6 +941,44 @@
     </div>
   </div>
 
+  <!-- Modal Crear / Editar Usuario -->
+  <div id="modal-user" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-brand-900 text-white p-3.5 flex justify-between items-center">
+        <h3 id="user-modal-title" class="font-bold text-sm">Nuevo Usuario</h3>
+        <button onclick="closeUserModal()" class="text-white/70 hover:text-white">✕</button>
+      </div>
+      <form onsubmit="handleSaveUser(event)" class="p-4 space-y-3 text-xs">
+        <input type="hidden" id="user-edit-id" value="">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Nombre de Usuario (acceso):</label>
+          <input type="text" id="user-username" placeholder="Ej. caja2" class="w-full border border-slate-300 rounded-lg p-2 font-mono" required>
+          <p id="user-admin-note" class="hidden text-[10px] text-amber-700 mt-0.5">El usuario principal "admin" mantiene su usuario y rol de Administrador.</p>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Nombre Completo:</label>
+          <input type="text" id="user-fullname" placeholder="Ej. María López" class="w-full border border-slate-300 rounded-lg p-2" required>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Rol / Permisos:</label>
+          <select id="user-role" class="w-full border border-slate-300 rounded-lg p-2">
+            <option value="cajero">Cajero (POS, Envíos, Clientes e Inventario)</option>
+            <option value="reparto">Repartidor (Entregas a Domicilio)</option>
+            <option value="admin">Administrador / Dueño (Acceso Total)</option>
+          </select>
+        </div>
+        <div>
+          <label id="user-password-label" class="block font-bold text-slate-700 mb-1">Contraseña:</label>
+          <input type="password" id="user-password" placeholder="Ingresa contraseña" class="w-full border border-slate-300 rounded-lg p-2">
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeUserModal()" class="w-1/2 py-2 bg-slate-100 rounded-lg font-bold">Cancelar</button>
+          <button type="submit" id="save-user-btn" class="w-1/2 py-2 bg-brand-700 text-white rounded-lg font-bold">Guardar Usuario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold hidden z-50 flex items-center gap-2">
     <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
@@ -2276,30 +2314,98 @@
       try {
         STATE.users = await apiFetch('/api/users');
         document.getElementById('users-tbody').innerHTML = STATE.users.map(u => `
-          <tr>
-            <td class="p-3 font-mono font-bold">${u.username}</td>
-            <td class="p-3">${u.full_name}</td>
-            <td class="p-3 uppercase text-[10px] font-bold">${u.role}</td>
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono font-bold text-slate-800">${u.username}</td>
+            <td class="p-3 font-medium">${u.full_name}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${u.role === 'admin' ? 'bg-amber-100 text-amber-800' : (u.role === 'reparto' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800')}">
+                ${u.role}
+              </span>
+            </td>
             <td class="p-3 text-center">
-              ${u.username !== 'admin' ? `<button onclick="deleteUser(${u.id})" class="text-rose-600 font-bold">Eliminar</button>` : '-'}
+              <div class="flex items-center justify-center gap-1.5">
+                <button onclick="openEditUserModal(${u.id})" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg font-bold flex items-center gap-1" title="Editar usuario, permisos o contraseña">
+                  <i class="fa-solid fa-pen"></i> Editar
+                </button>
+                ${u.username !== 'admin' ? `<button onclick="deleteUser(${u.id})" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-bold" title="Eliminar usuario"><i class="fa-solid fa-trash"></i></button>` : ''}
+              </div>
             </td>
           </tr>
         `).join('');
       } catch (e) {}
     }
 
-    async function openNewUserModal() {
-      const username = prompt('Nombre de usuario (sin espacios):');
-      if (!username) return;
-      const full_name = prompt('Nombre completo:') || username;
-      const password = prompt('Contraseña:') || '123456';
-      const role = prompt('Rol (admin, cajero o reparto):', 'cajero') || 'cajero';
+    function openNewUserModal() {
+      document.getElementById('user-modal-title').textContent = 'Nuevo Usuario';
+      document.getElementById('user-edit-id').value = '';
+      document.getElementById('user-username').value = '';
+      document.getElementById('user-username').disabled = false;
+      document.getElementById('user-fullname').value = '';
+      document.getElementById('user-role').value = 'cajero';
+      document.getElementById('user-role').disabled = false;
+      document.getElementById('user-admin-note').classList.add('hidden');
+      document.getElementById('user-password-label').textContent = 'Contraseña:';
+      document.getElementById('user-password').value = '';
+      document.getElementById('user-password').required = true;
+      document.getElementById('user-password').placeholder = 'Ingresa contraseña';
+      document.getElementById('modal-user').classList.remove('hidden');
+    }
+
+    function openEditUserModal(id) {
+      const u = STATE.users.find(x => x.id === id);
+      if (!u) return;
+      const isMainAdmin = u.username === 'admin';
+      document.getElementById('user-modal-title').textContent = `Editar Usuario: ${u.username}`;
+      document.getElementById('user-edit-id').value = u.id;
+      document.getElementById('user-username').value = u.username;
+      document.getElementById('user-username').disabled = isMainAdmin;
+      document.getElementById('user-fullname').value = u.full_name;
+      document.getElementById('user-role').value = u.role;
+      document.getElementById('user-role').disabled = isMainAdmin;
+      document.getElementById('user-admin-note').classList.toggle('hidden', !isMainAdmin);
+      document.getElementById('user-password-label').textContent = 'Nueva Contraseña (dejar vacío para no cambiar):';
+      document.getElementById('user-password').value = '';
+      document.getElementById('user-password').required = false;
+      document.getElementById('user-password').placeholder = '••••••••';
+      document.getElementById('modal-user').classList.remove('hidden');
+    }
+
+    function closeUserModal() {
+      document.getElementById('modal-user').classList.add('hidden');
+    }
+
+    async function handleSaveUser(e) {
+      e.preventDefault();
+      const editId = document.getElementById('user-edit-id').value;
+      const btn = document.getElementById('save-user-btn');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
       try {
-        await apiFetch('/api/users', { method: 'POST', body: JSON.stringify({ username, full_name, password, role }) });
+        const username = document.getElementById('user-username').value.trim();
+        const full_name = document.getElementById('user-fullname').value.trim();
+        const role = document.getElementById('user-role').value;
+        const password = document.getElementById('user-password').value;
+
+        if (editId) {
+          await apiFetch(`/api/users/${editId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ username, full_name, role, new_password: password })
+          });
+          showToast('Usuario actualizado correctamente');
+        } else {
+          await apiFetch('/api/users', {
+            method: 'POST',
+            body: JSON.stringify({ username, full_name, password, role })
+          });
+          showToast('Usuario creado correctamente');
+        }
+        closeUserModal();
         await loadUsersList();
-        showToast('Usuario creado');
       } catch (err) {
         showToast(err.message, 'fa-triangle-exclamation');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Guardar Usuario';
       }
     }
 
