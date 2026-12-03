@@ -42,7 +42,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
-  <!-- PANTALLA DE LOGIN -->
+  <!-- PANTALLA DE LOGIN (VISIBLE POR DEFECTO HASTA INICIAR SESIÓN) -->
   <div id="login-screen" class="fixed inset-0 bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-white/10">
       <div class="bg-brand-800 text-white p-6 text-center">
@@ -55,15 +55,15 @@
       <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Usuario:</label>
-          <input type="text" id="login-username" value="admin" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none focus:border-brand-600" required>
+          <input type="text" id="login-username" placeholder="Ej. admin o caja1" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none focus:border-brand-600" required>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Contraseña:</label>
-          <input type="password" id="login-password" value="yayis2026" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none focus:border-brand-600" required>
+          <input type="password" id="login-password" placeholder="Ingresa tu contraseña" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none focus:border-brand-600" required>
         </div>
         <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-semibold"></div>
         <button type="submit" id="login-btn" class="w-full bg-brand-700 hover:bg-brand-800 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-sm">
-          <i class="fa-solid fa-right-to-bracket"></i> Entrar al Sistema
+          <i class="fa-solid fa-right-to-bracket"></i> Iniciar Sesión
         </button>
         <div class="text-[11px] text-slate-400 text-center pt-1">
           Accesos: <strong>admin</strong> / yayis2026 &nbsp;|&nbsp; <strong>caja1</strong> / caja123
@@ -71,6 +71,9 @@
       </form>
     </div>
   </div>
+
+  <!-- CONTENEDOR PRINCIPAL DEL SISTEMA (OCULTO HASTA INICIAR SESIÓN) -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
 
   <!-- ENCABEZADO SUPERIOR -->
   <header class="bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white shadow-lg sticky top-0 z-40">
@@ -636,6 +639,8 @@
 
   </main>
 
+  </div> <!-- FIN DE #app-shell -->
+
   <!-- ============================================================== -->
   <!-- MODALES                                                        -->
   <!-- ============================================================== -->
@@ -1001,11 +1006,25 @@
       if (repEndEl) repEndEl.value = today;
 
       if (STATE.token && STATE.user) {
-        document.getElementById('login-screen').classList.add('hidden');
-        applyUserPermissions();
-        await loadAllDataFromPython();
+        try {
+          const me = await apiFetch('/api/me');
+          STATE.user = me;
+          localStorage.setItem('yayis_user', JSON.stringify(me));
+          showSystemApp();
+          await loadAllDataFromPython();
+        } catch (e) {
+          logout(false);
+        }
+      } else {
+        logout(false);
       }
     });
+
+    function showSystemApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      applyUserPermissions();
+    }
 
     function initClock() {
       const update = () => {
@@ -1044,8 +1063,7 @@
         localStorage.setItem('yayis_token', STATE.token);
         localStorage.setItem('yayis_user', JSON.stringify(STATE.user));
 
-        document.getElementById('login-screen').classList.add('hidden');
-        applyUserPermissions();
+        showSystemApp();
         await loadAllDataFromPython();
         showToast(`Bienvenido, ${STATE.user.full_name}`);
       } catch (err) {
@@ -1053,7 +1071,7 @@
         errEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Entrar al Sistema';
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Iniciar Sesión';
       }
     }
 
@@ -1067,13 +1085,12 @@
       localStorage.removeItem('yayis_token');
       localStorage.removeItem('yayis_user');
       sessionStorage.clear();
+      document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('login-password').value = '';
       document.getElementById('login-error').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
       if (manual) {
-        setTimeout(() => {
-          window.location.href = window.location.pathname;
-        }, 150);
+        showToast('Sesión cerrada correctamente');
       }
     }
 
