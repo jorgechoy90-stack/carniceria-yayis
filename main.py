@@ -14,91 +14,91 @@ from passlib.context import CryptContext
 from jose import JWTError, jwt
 
 # ==============================================================================
-# 1. CONFIGURACIÓN GENERAL Y BASE DE DATOS (PERMANENTE EN NUBE O SQLITE LOCAL)
+# 11B. INICIO Y CORTE DE CAJA DIARIO Y POR RANGO DE FECHAS
 # ==============================================================================
-SECRET_KEY = os.environ.get("SECRET_KEY", "yayis_carniceria_secreto_super_seguro_2026")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 720  # 12 horas de turno continuo
+def _compute_day_cash_metrics(target_date_str: str, db: Session, end_date_str: Optional[str] = None):
+    try:
+        dt_start = datetime.strptime(target_date_str, "%Y-%m-%d").replace(hour=0, minute=0, second=0, microsecond=0)
+    except ValueError:
+        dt_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        target_date_str = dt_start.strftime("%Y-%m-%d")
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-if DATABASE_URL:
-    if DATABASE_URL.startswith("postgres://"):
-        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
-    elif DATABASE_URL.startswith("postgresql://"):
-        DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
-    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-else:
-    SQLALCHEMY_DATABASE_URL = "sqlite:///./yayis.db"
-    engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
+    e_str = end_date_str or target_date_str
+    try:
+        dt_end_base = datetime.strptime(e_str, "%Y-%m-%d").replace(hour=0, minute=0, second=0, microsecond=0)
+    except ValueError:
+        dt_end_base = dt_start
+        e_str = target_date_str
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+    if dt_end_base < dt_start:
+        dt_end_base = dt_start
+        e_str = target_date_str
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
+    start_dt = dt_start
+    end_dt = dt_end_base + timedelta(days=1)
+    is_range = (e_str != target_date_str)
 
-# ==============================================================================
-# 2. MODELOS DE BASE DE DATOS
-# ==============================================================================
-class User(Base):
-    __tablename__ = "users"
-    id = Column(Integer, primary_key=True, index=True)
-    username = Column(String, unique=True, index=True, nullable=False)
-    full_name = Column(String, nullable=False)
-    hashed_password = Column(String, nullable=False)
-    role = Column(String, nullable=False, default="cajero")
+    day_sales = db.query(Sale).filter(Sale.created_at >= start_dt, Sale.created_at < end_dt).all()
+    day_expenses = db.query(Expense).filter(Expense.created_at >= start_dt, Expense.created_at < end_dt).all()
 
-class Product(Base):
-    __tablename__ = "products"
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, nullable=False)
-    category = Column(String, nullable=False)
-    unit = Column(String, nullable=False)
-    price = Column(Float, nullable=False)
-    cost = Column(Float, nullable=False)
-    stock = Column(Float, nullable=False)
-    min_stock = Column(Float, default=5.0)
-    emoji = Column(String, default="🥩")
-    image_url = Column(Text, default="")
+    cash_sales = sum(s.total for s in day_sales if s.method == "efectivo")
+    transfer_sales = sum(s.total for s in day_sales if s.method == "transferencia")
+    credit_sales = sum(s.total for s in day_sales if s.method == "credito")
+    total_sales = sum(s.total for s in day_sales)
+    total_expenses = sum(e.amount for e in day_expenses)
 
-class Client(Base):
-    __tablename__ = "clients"
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, nullable=False)
-    phone = Column(String, nullable=False)
-    address = Column(String, default="")
-    birthday = Column(String, default="")
-    debt = Column(Float, default=0.0)
+    if is_range:
+        sessions = db.query(CashRegisterSession).filter(
+            CashRegisterSession.date_str >= target_date_str,
+            CashRegisterSession.date_str <= e_str
+        ).all()
+        opening_cash = sum(s.opening_cash for s in sessions)
+        session_payload = None
+    else:
+        session = db.query(CashRegisterSession).filter(CashRegisterSession.date_str == target_date_str).first()
+        opening_cash = session.opening_cash if session else 0.0
+        session_payload = {
+            "id": session.id,
+            "date_str": session.date_str,
+            "opened_at": session.opened_at.isoformat() if session.opened_at else None,
+            "opened_by": session.opened_by,
+            "opening_cash": session.opening_cash,
+            "status": session.status,
+            "closed_at": session.closed_at.isoformat() if session.closed_at else None,
+            "closed_by": session.closed_by,
+            "expected_cash": session.expected_cash if session.status == "closed" else (opening_cash + cash_sales - total_expenses),
+            "counted_cash": session.counted_cash,
+            "difference": session.difference,
+            "notes": session.notes
+        } if session else None
 
-class Sale(Base):
-    __tablename__ = "sales"
-    id = Column(Integer, primary_key=True, index=True)
-    ticket_code = Column(String, unique=True, index=True)
-    created_at = Column(DateTime, default=datetime.now)
-    total = Column(Float, nullable=False)
-    method = Column(String, nullable=False)
-    client_id = Column(Integer, ForeignKey("clients.id"), nullable=True)
-    client_name = Column(String, default="Mostrador")
-    cashier_name = Column(String, default="Caja 1")
-    items_summary = Column(Text, default="")
+    expected_cash = opening_cash + cash_sales - total_expenses
 
-class Delivery(Base):
-    __tablename__ = "deliveries"
-    id = Column(Integer, primary_key=True, index=True)
-    order_code = Column(String, unique=True, index=True)
-    client_name = Column(String, nullable=False)
-    phone = Column(String, nullable=False)
-    address = Column(String, nullable=False)
-    items = Column(Text, nullable=False)
-    amount = Column(Float, nullable=False)
-    pay_with = Column(Float, default=0.0)
-    status = Column(String, default="prep")
-    driver = Column(String, default="Carlos (Moto 1)")
-    created_at = Column(DateTime, default=datetime.now)
-    transit_at = Column(DateTime, nullable=True)
-    delivered_at = Column(DateTime, nullable=True)
+    return {
+        "date_str": target_date_str,
+        "end_date_str": e_str,
+        "is_range": is_range,
+        "session": session_payload,
+        "opening_cash": opening_cash,
+        "cash_sales": cash_sales,
+        "transfer_sales": transfer_sales,
+        "credit_sales": credit_sales,
+        "total_sales": total_sales,
+        "sales_count": len(day_sales),
+        "total_expenses": total_expenses,
+        "expenses_count": len(day_expenses),
+        "expected_cash": expected_cash
+    }
 
-class Merma(Base):
+@app.get("/api/cash-register")
+def get_cash_register(
+    date_str: Optional[str] = None,
+    end_date_str: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    target = date_str or datetime.now().strftime("%Y-%m-%d")
+    return _compute_day_cash_metrics(target, db, end_date_str)
     __tablename__ = "mermas"
     id = Column(Integer, primary_key=True, index=True)
     created_at = Column(DateTime, default=datetime.now)
