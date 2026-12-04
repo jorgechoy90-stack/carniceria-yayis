@@ -180,7 +180,7 @@ class AuditLog(Base):
 Base.metadata.create_all(bind=engine)
 
 
-# Migración automática universal: garantiza que TODAS las columnas de TODAS las tablas existan
+# Migración automática universal: garantiza que TODAS las columnas de TODAS las tablas existan sin borrar datos
 def auto_sync_all_columns():
     for table_name, table in Base.metadata.tables.items():
         for col in table.columns:
