@@ -331,9 +331,9 @@
             <h2 class="font-black text-lg text-slate-800 flex items-center gap-2">
               <i class="fa-solid fa-motorcycle text-brand-600"></i> Control de Envíos a Domicilio
             </h2>
-            <p class="text-xs text-slate-500">Gestión de repartidores, tiempos de salida/entrega y comprobantes PDF o WhatsApp</p>
+            <p class="text-xs text-slate-500">Seguimiento en tiempo real de pedidos, repartidores, cobro contra entrega y comprobantes</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span id="driver-readonly-badge" class="hidden bg-amber-100 text-amber-900 border border-amber-300 px-3 py-1.5 rounded-lg text-xs font-bold">
               <i class="fa-solid fa-eye mr-1"></i> Modo Consulta (Repartidor)
             </span>
@@ -341,6 +341,26 @@
               <i class="fa-solid fa-plus"></i> Nuevo Envío Directo
             </button>
           </div>
+        </div>
+
+        <!-- RESUMEN Y FILTROS DE ESTADO DE ENVÍOS -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button type="button" onclick="setDeliveryFilter('all')" id="deliv-filter-all" class="deliv-filter-btn bg-slate-900 text-white p-3 rounded-xl shadow-sm text-left border-2 border-slate-900 transition">
+            <span class="text-[10px] font-bold uppercase opacity-75 block">Todos los Envíos</span>
+            <strong id="deliv-count-all" class="text-xl font-black">0</strong>
+          </button>
+          <button type="button" onclick="setDeliveryFilter('Pendiente')" id="deliv-filter-Pendiente" class="deliv-filter-btn bg-white hover:bg-amber-50 text-slate-800 p-3 rounded-xl shadow-sm text-left border border-slate-200 transition">
+            <span class="text-[10px] font-bold uppercase text-amber-700 block">⏳ Pendientes</span>
+            <strong id="deliv-count-Pendiente" class="text-xl font-black text-amber-600">0</strong>
+          </button>
+          <button type="button" onclick="setDeliveryFilter('En Camino')" id="deliv-filter-En Camino" class="deliv-filter-btn bg-white hover:bg-sky-50 text-slate-800 p-3 rounded-xl shadow-sm text-left border border-slate-200 transition">
+            <span class="text-[10px] font-bold uppercase text-sky-700 block">🛵 En Camino</span>
+            <strong id="deliv-count-En Camino" class="text-xl font-black text-sky-600">0</strong>
+          </button>
+          <button type="button" onclick="setDeliveryFilter('Entregado')" id="deliv-filter-Entregado" class="deliv-filter-btn bg-white hover:bg-emerald-50 text-slate-800 p-3 rounded-xl shadow-sm text-left border border-slate-200 transition">
+            <span class="text-[10px] font-bold uppercase text-emerald-700 block">✅ Entregados</span>
+            <strong id="deliv-count-Entregado" class="text-xl font-black text-emerald-600">0</strong>
+          </button>
         </div>
 
         <div id="deliveries-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -1223,12 +1243,21 @@
       cart: [],
       posCategory: 'all',
       paymentMethod: 'efectivo',
+      deliveryFilter: 'all',
       currentTicketMeta: { title: 'TICKET', code: 'YAY' },
       lastExecutiveReport: null,
       lastCashRegisterMetrics: null,
     };
 
     /* ---------------- UTILIDADES GENERALES ---------------- */
+    function formatStockQty(val, unit = 'kg') {
+      const n = Number(val || 0);
+      if (unit === 'kg') {
+        return Number(n.toFixed(3)).toString();
+      }
+      return Number(n.toFixed(2)).toString();
+    }
+
     function showToast(msg, type = 'success') {
       const box = document.getElementById('toast-container');
       const el = document.createElement('div');
@@ -1426,7 +1455,7 @@
         parts.push(`<span class="inline-flex items-center gap-1 bg-rose-600 text-white px-2 py-0.5 rounded font-black text-[11px]">🔴 AGOTADOS (${outOfStock.length}): ${outOfStock.map(p => p.name).join(', ')}</span>`);
       }
       if (lowStock.length > 0) {
-        parts.push(`<span class="inline-flex items-center gap-1 bg-amber-400 text-slate-950 px-2 py-0.5 rounded font-black text-[11px]">🟡 STOCK BAJO (${lowStock.length}): ${lowStock.map(p => `${p.name} (${p.stock}${p.unit})`).join(', ')}</span>`);
+        parts.push(`<span class="inline-flex items-center gap-1 bg-amber-400 text-slate-950 px-2 py-0.5 rounded font-black text-[11px]">🟡 STOCK BAJO (${lowStock.length}): ${lowStock.map(p => `${p.name} (${formatStockQty(p.stock, p.unit)}${p.unit})`).join(', ')}</span>`);
       }
 
       const bannerClass = outOfStock.length > 0
@@ -1491,8 +1520,8 @@
         const statusBadge = isOut
           ? `<span class="text-[10px] font-black px-2 py-0.5 rounded bg-rose-600 text-white uppercase">AGOTADO</span>`
           : (isLow
-            ? `<span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950 uppercase">STOCK BAJO: ${stockNum}${p.unit}</span>`
-            : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${stockNum}${p.unit}</span>`);
+            ? `<span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950 uppercase">STOCK BAJO: ${formatStockQty(stockNum, p.unit)}${p.unit}</span>`
+            : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${formatStockQty(stockNum, p.unit)}${p.unit}</span>`);
 
         const imgHtml = p.image_url
           ? `<img src="${p.image_url}" alt="${p.name}" class="w-full h-24 object-cover rounded-lg mb-2 ${isOut ? 'grayscale' : ''}" />`
@@ -1539,14 +1568,14 @@
         .reduce((acc, i) => acc + Number(i.qty), 0);
 
       if (inCartQty >= availableStock) {
-        showToast(`⛔ Ya agregaste todo el stock disponible de ${prod.name} (${availableStock} ${prod.unit}).`, 'error');
+        showToast(`⛔ Ya agregaste todo el stock disponible de ${prod.name} (${formatStockQty(availableStock, prod.unit)} ${prod.unit}).`, 'error');
         return;
       }
 
       if (prod.unit === 'kg') {
         CURRENT_WP_PRODUCT = prod;
         document.getElementById('wp-prod-name').textContent = prod.name;
-        document.getElementById('wp-prod-price-label').textContent = `$${Number(prod.price).toFixed(2)} / kg · Disponible: ${availableStock} kg`;
+        document.getElementById('wp-prod-price-label').textContent = `$${Number(prod.price).toFixed(2)} / kg · Disponible: ${formatStockQty(availableStock, 'kg')} kg`;
         document.getElementById('wp-input-kg').value = Math.min(1, availableStock).toFixed(3);
         document.getElementById('wp-input-money').value = Math.min(50, Math.floor(availableStock * Number(prod.price)));
         document.getElementById('wp-note').value = '';
@@ -1961,40 +1990,79 @@
     });
 
     /* ---------------- ENVÍOS A DOMICILIO ---------------- */
+    function setDeliveryFilter(filterVal) {
+      STATE.deliveryFilter = filterVal;
+      document.querySelectorAll('.deliv-filter-btn').forEach(btn => {
+        const isCurrent = btn.id === `deliv-filter-${filterVal}`;
+        if (isCurrent) {
+          btn.classList.add('ring-2', 'ring-brand-600', 'border-brand-600');
+        } else {
+          btn.classList.remove('ring-2', 'ring-brand-600', 'border-brand-600');
+        }
+      });
+      renderDeliveries();
+    }
+
     function renderDeliveries() {
       const grid = document.getElementById('deliveries-grid');
       const isDriver = STATE.user?.role === 'repartidor';
-      const pendingCount = STATE.deliveries.filter(d => d.status !== 'Entregado').length;
-      const badge = document.getElementById('badge-deliveries');
-      badge.textContent = pendingCount;
-      badge.classList.toggle('hidden', pendingCount === 0);
+      const pendingList = STATE.deliveries.filter(d => d.status === 'Pendiente');
+      const transitList = STATE.deliveries.filter(d => d.status === 'En Camino');
+      const deliveredList = STATE.deliveries.filter(d => d.status === 'Entregado');
+      const activeCount = pendingList.length + transitList.length;
 
-      if (STATE.deliveries.length === 0) {
-        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl text-center text-slate-400 text-xs">No hay envíos registrados</div>`;
+      const badge = document.getElementById('badge-deliveries');
+      badge.textContent = activeCount;
+      badge.classList.toggle('hidden', activeCount === 0);
+
+      const cAll = document.getElementById('deliv-count-all');
+      const cPen = document.getElementById('deliv-count-Pendiente');
+      const cTra = document.getElementById('deliv-count-En Camino');
+      const cEnt = document.getElementById('deliv-count-Entregado');
+      if (cAll) cAll.textContent = STATE.deliveries.length;
+      if (cPen) cPen.textContent = pendingList.length;
+      if (cTra) cTra.textContent = transitList.length;
+      if (cEnt) cEnt.textContent = deliveredList.length;
+
+      const visibleDeliveries = STATE.deliveryFilter === 'all'
+        ? STATE.deliveries
+        : STATE.deliveries.filter(d => d.status === STATE.deliveryFilter);
+
+      if (visibleDeliveries.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-slate-200 text-center text-slate-400 text-xs">No hay envíos en esta categoría</div>`;
         return;
       }
 
-      grid.innerHTML = STATE.deliveries.map(d => {
+      grid.innerHTML = visibleDeliveries.map(d => {
         const badgeColors = {
           'Pendiente': 'bg-amber-100 text-amber-800 border-amber-300',
           'En Camino': 'bg-sky-100 text-sky-800 border-sky-300',
           'Entregado': 'bg-emerald-100 text-emerald-800 border-emerald-300',
+        };
+        const borderTopColors = {
+          'Pendiente': 'border-t-4 border-t-amber-500',
+          'En Camino': 'border-t-4 border-t-sky-600',
+          'Entregado': 'border-t-4 border-t-emerald-600',
         };
         const createdTime = d.created_at ? new Date(d.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '';
         const transitTime = d.transit_at ? new Date(d.transit_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '';
         const deliveredTime = d.delivered_at ? new Date(d.delivered_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '';
 
         return `
-          <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between space-y-3">
+          <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 ${borderTopColors[d.status] || ''} flex flex-col justify-between space-y-3">
             <div>
               <div class="flex items-center justify-between gap-2 mb-2">
-                <span class="font-mono font-black text-xs text-brand-700">${d.code}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono font-black text-xs text-brand-700 bg-brand-50 px-2 py-0.5 rounded">${d.code}</span>
+                  ${d.sale_folio ? `<span class="font-mono text-[10px] text-slate-500">Ticket: ${d.sale_folio}</span>` : ''}
+                </div>
                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColors[d.status] || ''}">${d.status}</span>
               </div>
               <h4 class="font-black text-sm text-slate-800">${d.client_name}</h4>
-              <p class="text-xs text-slate-600 mt-1"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${d.address}</p>
-              ${d.reference ? `<p class="text-[11px] text-slate-500 italic">Ref: ${d.reference}</p>` : ''}
-              <div class="mt-2 p-2 bg-slate-50 rounded-lg text-[11px] text-slate-700 border border-slate-100">
+              <p class="text-xs text-slate-600 mt-1"><i class="fa-solid fa-phone text-slate-400 mr-1"></i> ${d.phone || 'Sin teléfono'}</p>
+              <p class="text-xs text-slate-600 mt-0.5"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${d.address}</p>
+              ${d.reference ? `<p class="text-[11px] text-slate-500 italic mt-0.5">Ref: ${d.reference}</p>` : ''}
+              <div class="mt-2 p-2.5 bg-slate-50 rounded-lg text-[11px] text-slate-700 border border-slate-100">
                 <strong>Pedido:</strong> ${d.items_summary || 'Ver ticket adjunto'}
               </div>
               <div class="mt-2 flex flex-wrap gap-2 text-[10px] text-slate-500 font-mono">
@@ -2445,7 +2513,7 @@
             <td class="p-2.5 uppercase text-[11px] text-slate-500">${p.category}</td>
             <td class="p-2.5 text-right font-mono font-bold">$${Number(p.price).toFixed(2)}/${p.unit}</td>
             <td class="p-2.5 text-right font-mono font-black ${isOut ? 'text-rose-700' : (isLow ? 'text-amber-700' : 'text-emerald-700')}">
-              ${stockNum} ${p.unit}
+              ${formatStockQty(stockNum, p.unit)} ${p.unit}
             </td>
             <td class="p-2.5 text-center">
               ${statusBadge}
@@ -2530,7 +2598,7 @@
 
     function openMermaModal() {
       const sel = document.getElementById('merma-product-select');
-      sel.innerHTML = STATE.products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.stock}${p.unit})</option>`).join('');
+      sel.innerHTML = STATE.products.map(p => `<option value="${p.id}">${p.name} (Stock: ${formatStockQty(p.stock, p.unit)}${p.unit})</option>`).join('');
       document.getElementById('merma-form').reset();
       openModal('merma-modal');
     }
