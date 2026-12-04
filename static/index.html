@@ -1096,6 +1096,28 @@
     </div>
   </div>
 
+  <!-- MODAL CONFIRMAR ELIMINACIÓN DE CLIENTE (SOLO ADMIN) -->
+  <div id="delete-client-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-rose-300">
+      <div class="p-4 bg-rose-700 text-white flex justify-between items-center">
+        <h3 class="font-black text-sm flex items-center gap-2">
+          <i class="fa-solid fa-trash-can"></i> Eliminar Cliente
+        </h3>
+        <button onclick="closeModal('delete-client-modal')" class="text-white/80 hover:text-white">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <input type="hidden" id="del-client-id" />
+        <p class="text-slate-700">¿Seguro que deseas eliminar permanentemente del directorio a:</p>
+        <div class="bg-rose-50 border border-rose-200 p-3 rounded-xl font-black text-sm text-rose-900" id="del-client-name">Cliente</div>
+        <p class="text-[11px] text-slate-500">Esta acción solo está disponible para el Administrador y requiere que el cliente no tenga saldo fiado pendiente.</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('delete-client-modal')" class="px-4 py-2 rounded-lg bg-slate-100 font-bold text-slate-700">Cancelar</button>
+          <button type="button" onclick="confirmDeleteClient()" class="px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-black shadow">Sí, Eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL NUEVO ENVÍO DIRECTO -->
   <div id="delivery-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
@@ -2294,6 +2316,7 @@
     function renderCrmClients() {
       const tbody = document.getElementById('crm-clients-tbody');
       if (!tbody) return;
+      const isAdmin = STATE.user?.role === 'admin';
       const search = (document.getElementById('crm-search')?.value || '').toLowerCase();
       const filtered = STATE.clients.filter(c =>
         (c.name || '').toLowerCase().includes(search) ||
@@ -2365,12 +2388,40 @@
               ${bday.isToday ? `<button onclick="openBirthdayPromoModal(${c.id})" class="px-2.5 py-1 bg-pink-600 hover:bg-pink-700 text-white rounded font-bold flex items-center gap-1 shadow-sm"><i class="fa-solid fa-cake-candles"></i> Felicitar + Promo</button>` : ''}
               ${c.debt > 0 ? `<button onclick="payCustomerDebt(${c.id})" class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded font-bold">Abonar</button>` : ''}
               <a href="https://wa.me/52${(c.phone || '').replace(/\D/g, '').slice(-10)}?text=Hola%20${encodeURIComponent(c.name)}%2C%20te%20saludamos%20de%20Carnicer%C3%ADa%20Yayis." target="_blank" class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded font-bold"><i class="fa-brands fa-whatsapp"></i></a>
-              <button onclick="openEditClientModal(${c.id})" class="px-2 py-1 bg-sky-50 text-sky-700 rounded font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="openEditClientModal(${c.id})" class="px-2 py-1 bg-sky-50 text-sky-700 rounded font-bold" title="Editar"><i class="fa-solid fa-pen"></i></button>
+              ${isAdmin ? `<button onclick="openDeleteClientModal(${c.id})" class="px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white rounded font-bold transition" title="Eliminar Cliente"><i class="fa-solid fa-trash"></i></button>` : ''}
             </div>
           </td>
         </tr>
       `;
       }).join('');
+    }
+
+    function openDeleteClientModal(id) {
+      const c = STATE.clients.find(x => x.id === id);
+      if (!c) return;
+      if (Number(c.debt || 0) > 0) {
+        showToast(`No puedes eliminar a ${c.name} porque aún debe $${Number(c.debt).toFixed(2)} de fiado`, 'error');
+        return;
+      }
+      document.getElementById('del-client-id').value = c.id;
+      document.getElementById('del-client-name').textContent = c.name;
+      openModal('delete-client-modal');
+    }
+
+    async function confirmDeleteClient() {
+      const id = document.getElementById('del-client-id').value;
+      if (!id) return;
+      try {
+        await apiFetch(`/api/clients/${id}`, { method: 'DELETE' });
+        closeModal('delete-client-modal');
+        showToast('Cliente eliminado correctamente');
+        STATE.clients = await apiFetch('/api/clients');
+        populateClientSelects();
+        renderCrmClients();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     }
 
     function openBirthdayPromoModal(clientId) {
