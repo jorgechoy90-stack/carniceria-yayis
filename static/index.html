@@ -59,7 +59,7 @@
   <!-- ===================================================================== -->
   <!-- PANTALLA 1: LOGIN DE ACCESO                                           -->
   <!-- ===================================================================== -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-4">
+  <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-900 via-brand-800 to-slate-900 p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
       <div class="bg-brand-800 text-white p-6 text-center">
         <div class="w-24 h-24 rounded-full bg-white flex items-center justify-center mx-auto mb-3 shadow-lg border-2 border-amber-400 overflow-hidden">
@@ -107,68 +107,68 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- PANTALLA 2: APLICACIÓN PRINCIPAL                                      -->
+  <!-- PANTALLA 2: APLICACIÓN PRINCIPAL (DISEÑO CLÁSICO ORIGINAL)            -->
   <!-- ===================================================================== -->
   <div id="app-screen" class="hidden min-h-screen flex flex-col">
 
-    <!-- BARRA SUPERIOR (HEADER) -->
-    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+    <!-- BARRA SUPERIOR BLANCA CON ACENTO ROJO (CLÁSICA ORIGINAL) -->
+    <header class="bg-white border-b border-slate-200 shadow-xs sticky top-0 z-40">
       <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <!-- Logo y Marca -->
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-full bg-white flex items-center justify-center shadow overflow-hidden border border-amber-400 shrink-0">
+          <div class="w-11 h-11 rounded-full bg-brand-50 flex items-center justify-center shadow-xs overflow-hidden border-2 border-brand-600 shrink-0">
             <img src="/static/logo.jpeg" alt="Logo Carnicería Yayis" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
             <span class="hidden text-brand-700 text-lg items-center justify-center"><i class="fa-solid fa-drumstick-bite"></i></span>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-extrabold text-lg tracking-tight">CARNICERÍA YAYIS</span>
-              <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold px-2 py-0.5 rounded-full">EN LÍNEA</span>
+              <span class="font-extrabold text-lg tracking-tight text-brand-800">CARNICERÍA YAYIS</span>
+              <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">EN LÍNEA</span>
             </div>
-            <p class="text-[11px] text-slate-400">Res, Puerco y Pollo</p>
+            <p class="text-[11px] text-slate-500 font-medium">Res, Puerco y Pollo</p>
           </div>
         </div>
 
         <!-- Navegación por Pestañas (según rol) -->
         <nav id="main-nav" class="flex flex-wrap items-center gap-1.5">
-          <button onclick="switchTab('pos')" data-tab="pos" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-brand-600 text-white">
+          <button onclick="switchTab('pos')" data-tab="pos" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-brand-600 text-white shadow-xs">
             <i class="fa-solid fa-cash-register"></i> Punto de Venta
           </button>
-          <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-boxes-stacked"></i> Inventario & Mermas
           </button>
-          <button onclick="switchTab('deliveries')" data-tab="deliveries" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('deliveries')" data-tab="deliveries" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-motorcycle"></i> Envíos a Domicilio
-            <span id="badge-deliveries" class="hidden bg-amber-500 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+            <span id="badge-deliveries" class="hidden bg-amber-500 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
           </button>
-          <button onclick="switchTab('clients')" data-tab="clients" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('clients')" data-tab="clients" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-users"></i> Clientes & Fiados
           </button>
-          <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-truck-field"></i> Proveedores & Pagos
           </button>
-          <button onclick="switchTab('cash')" data-tab="cash" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('cash')" data-tab="cash" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-vault"></i> Corte de Caja
           </button>
-          <button onclick="switchTab('reports')" data-tab="reports" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('reports')" data-tab="reports" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-chart-line"></i> Reporte Remoto
           </button>
-          <button onclick="switchTab('users')" data-tab="users" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-300 hover:bg-slate-800">
+          <button onclick="switchTab('users')" data-tab="users" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
             <i class="fa-solid fa-user-shield"></i> Usuarios
           </button>
         </nav>
 
         <!-- Usuario activo + Alertas Stock + Salir -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5">
           <button id="header-stock-alert-btn" onclick="switchTab('inventory')" class="hidden bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow animate-pulse">
             <i class="fa-solid fa-triangle-exclamation"></i>
             <span id="header-stock-alert-text">0 alertas stock</span>
           </button>
           <div class="text-right hidden sm:block">
-            <p id="header-user-name" class="text-xs font-bold text-white">Usuario</p>
-            <p id="header-user-role" class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">ROL</p>
+            <p id="header-user-name" class="text-xs font-bold text-slate-800">Usuario</p>
+            <p id="header-user-role" class="text-[10px] uppercase tracking-wider text-brand-700 font-bold">ROL</p>
           </div>
-          <button onclick="logout()" title="Cerrar Sesión" class="bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition">
+          <button onclick="logout()" title="Cerrar Sesión" class="bg-slate-100 hover:bg-red-600 text-slate-600 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition">
             <i class="fa-solid fa-power-off"></i>
           </button>
         </div>
@@ -187,22 +187,22 @@
           <!-- Banner de alerta de stock bajo / agotado en POS -->
           <div id="pos-stock-alert-banner" class="hidden rounded-xl border p-2.5 text-xs flex items-center justify-between gap-2"></div>
 
-          <!-- Buscador y Filtros -->
-          <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-2">
+          <!-- Buscador y Botón Cancelar Recibo (Solo Admin) -->
+          <div class="bg-white p-3 rounded-xl shadow-xs border border-slate-200 flex flex-col sm:flex-row gap-2">
             <div class="relative flex-1">
               <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-magnifying-glass"></i></span>
               <input type="text" id="pos-search" placeholder="Buscar corte por nombre o código SKU..."
                 class="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 oninput="renderPosProducts()" />
             </div>
-            <button onclick="openTodaySalesModal()" class="admin-only bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm">
+            <button onclick="openTodaySalesModal()" class="admin-only bg-brand-700 hover:bg-brand-800 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs">
               <i class="fa-solid fa-receipt"></i> Consultar / Cancelar Recibo del Día
             </button>
           </div>
 
           <!-- Categorías -->
           <div class="flex gap-1.5 overflow-x-auto pb-1">
-            <button onclick="filterCategory('all')" data-cat="all" class="cat-btn bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">Todos</button>
+            <button onclick="filterCategory('all')" data-cat="all" class="cat-btn bg-brand-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">Todos</button>
             <button onclick="filterCategory('res')" data-cat="res" class="cat-btn bg-white text-slate-700 border border-slate-200 px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap hover:bg-slate-50">🥩 Res</button>
             <button onclick="filterCategory('puerco')" data-cat="puerco" class="cat-btn bg-white text-slate-700 border border-slate-200 px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap hover:bg-slate-50">🐖 Puerco</button>
             <button onclick="filterCategory('pollo')" data-cat="pollo" class="cat-btn bg-white text-slate-700 border border-slate-200 px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap hover:bg-slate-50">🍗 Pollo</button>
@@ -215,16 +215,16 @@
         </div>
 
         <!-- Carrito / Ticket Derecha (5 cols) -->
-        <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col max-h-[calc(100vh-105px)]">
-          <div class="p-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 rounded-t-xl">
-            <h2 class="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+        <div class="lg:col-span-5 bg-white rounded-xl shadow-xs border border-slate-200 flex flex-col max-h-[calc(100vh-105px)]">
+          <div class="p-3.5 border-b border-slate-200 flex items-center justify-between bg-brand-50/70 rounded-t-xl">
+            <h2 class="font-extrabold text-sm text-brand-900 flex items-center gap-2">
               <i class="fa-solid fa-basket-shopping text-brand-600"></i> Ticket de Venta en Curso
             </h2>
             <button onclick="clearCart()" class="text-xs text-red-600 hover:underline font-semibold">Vaciar</button>
           </div>
 
           <!-- Selector Rápido de Cliente (por Nombre o Alias, por defecto Mostrador) -->
-          <div class="p-3 border-b border-slate-100 bg-slate-50/50 space-y-2">
+          <div class="p-3 border-b border-slate-100 bg-slate-50/60 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <label class="text-[11px] font-bold text-slate-600 whitespace-nowrap">Cliente:</label>
               <div class="relative flex-1" id="pos-client-combobox">
@@ -252,7 +252,7 @@
                 </div>
                 <div id="pos-client-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-xl max-h-56 overflow-y-auto z-50 divide-y divide-slate-100"></div>
               </div>
-              <button onclick="openNewClientModal()" title="Nuevo Cliente" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0">
+              <button onclick="openNewClientModal()" title="Nuevo Cliente" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0">
                 +
               </button>
             </div>
@@ -331,7 +331,7 @@
       <!-- MÓDULO 2: INVENTARIO Y MERMAS                                       -->
       <!-- =================================================================== -->
       <section id="tab-inventory" class="tab-content hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-xs border border-slate-200">
           <div>
             <h2 class="text-lg font-extrabold text-slate-800">Control de Inventario y Mermas</h2>
             <p class="text-xs text-slate-500">Gestiona existencias en cámara fría, precios por kilo/pieza y fotos de cortes</p>
@@ -350,7 +350,7 @@
         <div id="inv-stock-alert-banner" class="hidden rounded-xl border p-3 text-xs"></div>
 
         <!-- Tabla de Productos -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-x-auto">
           <table class="w-full text-left text-xs text-slate-600">
             <thead class="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] border-b">
               <tr>
@@ -370,45 +370,39 @@
         </div>
 
         <!-- Historial de Mermas -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-4">
           <h3 class="text-sm font-extrabold text-slate-800 mb-3"><i class="fa-solid fa-clipboard-list text-amber-600 mr-1"></i> Últimas Mermas Registradas</h3>
           <div id="mermas-list" class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs"></div>
         </div>
       </section>
 
       <!-- =================================================================== -->
-      <!-- MÓDULO 3: ENVÍOS A DOMICILIO                                        -->
+      <!-- MÓDULO 3: ENVÍOS A DOMICILIO (ACOMODO CLÁSICO ORIGINAL)             -->
       <!-- =================================================================== -->
       <section id="tab-deliveries" class="tab-content hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-xs border border-slate-200">
           <div>
             <h2 class="text-lg font-extrabold text-slate-800">Control de Envíos a Domicilio</h2>
             <p class="text-xs text-slate-500">Seguimiento en tiempo real para repartidores en moto y pedidos telefónicos / WhatsApp</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="openNewDeliveryModal()" class="pos-or-admin bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm">
-              <i class="fa-solid fa-plus"></i> Programar Nuevo Envío
-            </button>
-          </div>
+          <button onclick="openNewDeliveryModal()" class="pos-or-admin bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs">
+            <i class="fa-solid fa-plus"></i> Programar Nuevo Envío
+          </button>
         </div>
 
-        <!-- Tarjetas Resumen y Filtros Rápidos -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <button onclick="setDeliveryFilter('all')" data-dfilter="all" class="deliv-filter-btn bg-slate-900 text-white p-3 rounded-xl shadow-sm text-left transition">
-            <p class="text-[10px] uppercase font-bold opacity-80">Todos los Envíos</p>
-            <p id="deliv-count-all" class="text-xl font-black mt-0.5">0</p>
+        <!-- Filtros rápidos compactos -->
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setDeliveryFilter('all')" data-dfilter="all" class="deliv-filter-btn bg-brand-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold">
+            Todos (<span id="deliv-count-all">0</span>)
           </button>
-          <button onclick="setDeliveryFilter('Pendiente')" data-dfilter="Pendiente" class="deliv-filter-btn bg-white border border-amber-200 text-amber-800 p-3 rounded-xl shadow-sm text-left hover:bg-amber-50 transition">
-            <p class="text-[10px] uppercase font-bold">⏳ Pendientes</p>
-            <p id="deliv-count-pending" class="text-xl font-black mt-0.5">0</p>
+          <button onclick="setDeliveryFilter('Pendiente')" data-dfilter="Pendiente" class="deliv-filter-btn bg-white border border-amber-300 text-amber-800 px-3.5 py-1.5 rounded-lg text-xs font-bold hover:bg-amber-50">
+            ⏳ Pendientes (<span id="deliv-count-pending">0</span>)
           </button>
-          <button onclick="setDeliveryFilter('En Camino')" data-dfilter="En Camino" class="deliv-filter-btn bg-white border border-blue-200 text-blue-800 p-3 rounded-xl shadow-sm text-left hover:bg-blue-50 transition">
-            <p class="text-[10px] uppercase font-bold">🛵 En Camino</p>
-            <p id="deliv-count-transit" class="text-xl font-black mt-0.5">0</p>
+          <button onclick="setDeliveryFilter('En Camino')" data-dfilter="En Camino" class="deliv-filter-btn bg-white border border-blue-300 text-blue-800 px-3.5 py-1.5 rounded-lg text-xs font-bold hover:bg-blue-50">
+            🛵 En Camino (<span id="deliv-count-transit">0</span>)
           </button>
-          <button onclick="setDeliveryFilter('Entregado')" data-dfilter="Entregado" class="deliv-filter-btn bg-white border border-emerald-200 text-emerald-800 p-3 rounded-xl shadow-sm text-left hover:bg-emerald-50 transition">
-            <p class="text-[10px] uppercase font-bold">✅ Entregados</p>
-            <p id="deliv-count-delivered" class="text-xl font-black mt-0.5">0</p>
+          <button onclick="setDeliveryFilter('Entregado')" data-dfilter="Entregado" class="deliv-filter-btn bg-white border border-emerald-300 text-emerald-800 px-3.5 py-1.5 rounded-lg text-xs font-bold hover:bg-emerald-50">
+            ✅ Entregados (<span id="deliv-count-delivered">0</span>)
           </button>
         </div>
 
@@ -432,15 +426,15 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[11px] font-bold uppercase text-slate-400">Cartera Total Fiada</p>
             <p id="total-debt-label" class="text-2xl font-black text-red-600 mt-1">$0.00</p>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[11px] font-bold uppercase text-slate-400">Clientes Registrados</p>
             <p id="total-clients-count" class="text-2xl font-black text-slate-800 mt-1">0</p>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
             <div>
               <p class="text-[11px] font-bold uppercase text-slate-400">Directorio y Crédito</p>
               <p class="text-xs text-slate-500 mt-0.5">Alta de clientes frecuentes y abonos</p>
@@ -451,12 +445,12 @@
           </div>
         </div>
 
-        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+        <div class="bg-white p-3 rounded-xl shadow-xs border border-slate-200">
           <input type="text" id="crm-search" placeholder="Buscar cliente por nombre, alias o teléfono..." oninput="renderCrmClients()"
             class="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs outline-none focus:border-brand-500" />
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-x-auto">
           <table class="w-full text-left text-xs text-slate-600">
             <thead class="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] border-b">
               <tr>
@@ -477,7 +471,7 @@
       <!-- MÓDULO 5: PROVEEDORES Y CUENTAS POR PAGAR                           -->
       <!-- =================================================================== -->
       <section id="tab-suppliers" class="tab-content hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-xs border border-slate-200">
           <div>
             <h2 class="text-lg font-extrabold text-slate-800">Proveedores y Cuentas por Pagar</h2>
             <p class="text-xs text-slate-500">Semáforo de vencimientos de rastro, insumos y servicios</p>
@@ -494,7 +488,7 @@
       <!-- MÓDULO 6: CORTE DE CAJA Y GASTOS MENORES                            -->
       <!-- =================================================================== -->
       <section id="tab-cash" class="tab-content hidden space-y-4">
-        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold text-slate-800">Corte de Caja y Gastos del Turno</h2>
             <p class="text-xs text-slate-500">Consulta un día específico o selecciona un rango de varias fechas juntas</p>
@@ -506,7 +500,7 @@
             <input type="date" id="cash-end-date-input" onchange="loadCashSummary()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold" />
             <label class="font-bold text-slate-600">Fondo Inicial: $</label>
             <input type="number" id="cash-initial-fund" value="1500" onchange="loadCashSummary()" class="w-24 border border-slate-300 rounded-lg px-2.5 py-1.5 font-bold text-right" />
-            <button onclick="loadCashSummary()" class="bg-slate-800 text-white px-3 py-1.5 rounded-lg font-bold">Actualizar</button>
+            <button onclick="loadCashSummary()" class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg font-bold">Actualizar</button>
           </div>
         </div>
 
@@ -514,31 +508,31 @@
 
         <!-- Tarjetas de Resumen de Caja -->
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Ventas Efectivo</p>
             <p id="cash-sales-efectivo" class="text-xl font-black text-emerald-600 mt-1">$0.00</p>
           </div>
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Transferencias</p>
             <p id="cash-sales-transfer" class="text-xl font-black text-blue-600 mt-1">$0.00</p>
           </div>
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Ventas Fiadas</p>
             <p id="cash-sales-credit" class="text-xl font-black text-amber-600 mt-1">$0.00</p>
           </div>
-          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Gastos / Salidas</p>
             <p id="cash-expenses-total" class="text-xl font-black text-red-600 mt-1">$0.00</p>
           </div>
-          <div class="bg-slate-900 text-white p-3.5 rounded-xl shadow-sm col-span-2 md:col-span-1">
-            <p class="text-[10px] uppercase font-bold text-slate-400">Efectivo Esperado en Caja</p>
-            <p id="cash-expected-total" class="text-xl font-black text-amber-400 mt-1">$0.00</p>
+          <div class="bg-brand-800 text-white p-3.5 rounded-xl shadow-xs col-span-2 md:col-span-1">
+            <p class="text-[10px] uppercase font-bold text-brand-200">Efectivo Esperado en Caja</p>
+            <p id="cash-expected-total" class="text-xl font-black text-amber-300 mt-1">$0.00</p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <!-- Arqueo y Cierre -->
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
             <h3 class="font-extrabold text-sm text-slate-800 border-b pb-2"><i class="fa-solid fa-calculator text-brand-600 mr-1"></i> Arqueo y Cierre de Turno</h3>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Efectivo Físico Contado en Gaveta ($):</label>
@@ -553,7 +547,7 @@
               <button onclick="previewPreliminaryCashCut()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-2.5 rounded-xl text-xs">
                 <i class="fa-solid fa-eye mr-1"></i> Preliminar (Corte X)
               </button>
-              <button onclick="submitCashClosing()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs shadow">
+              <button onclick="submitCashClosing()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-xs">
                 <i class="fa-solid fa-lock mr-1"></i> Cerrar Caja (Corte Z)
               </button>
             </div>
@@ -561,7 +555,7 @@
           </div>
 
           <!-- Registro de Gastos Menores -->
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
             <h3 class="font-extrabold text-sm text-slate-800 border-b pb-2"><i class="fa-solid fa-receipt text-red-600 mr-1"></i> Salidas y Gastos Menores</h3>
             <form id="expense-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
               <input type="text" id="exp-concept" required placeholder="Concepto (ej. Bolsas, Hielo, Gasolina moto)" class="sm:col-span-6 border border-slate-300 rounded-lg px-2.5 py-2 text-xs" />
@@ -572,7 +566,7 @@
                 <option value="Insumos">Insumos</option>
               </select>
               <input type="number" step="0.50" id="exp-amount" required placeholder="$ Monto" class="sm:col-span-3 border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold text-right" />
-              <button type="submit" class="sm:col-span-12 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-lg text-xs">
+              <button type="submit" class="sm:col-span-12 bg-brand-700 hover:bg-brand-800 text-white font-bold py-2 rounded-lg text-xs">
                 + Registrar Gasto
               </button>
             </form>
@@ -585,7 +579,7 @@
       <!-- MÓDULO 7: REPORTE REMOTO EJECUTIVO (SOLO ADMIN)                     -->
       <!-- =================================================================== -->
       <section id="tab-reports" class="tab-content hidden space-y-4">
-        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold text-slate-800">Reporte Remoto Ejecutivo</h2>
             <p class="text-xs text-slate-500">Consulta ventas, utilidad, ventas por producto y cancelación de recibos</p>
@@ -603,22 +597,22 @@
 
         <!-- KPIs Ejecutivos -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Ventas Totales Activas</p>
             <p id="rep-sales-total" class="text-2xl font-black text-emerald-600 mt-1">$0.00</p>
             <p id="rep-tickets-count" class="text-[11px] text-slate-500 mt-0.5">0 tickets cobrados</p>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Utilidad Neta (Ventas - Gastos)</p>
             <p id="rep-net-utility" class="text-2xl font-black text-slate-900 mt-1">$0.00</p>
             <p id="rep-expenses-sub" class="text-[11px] text-red-500 mt-0.5">Gastos: $0.00</p>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Valor Inventario (Venta)</p>
             <p id="rep-inv-retail" class="text-2xl font-black text-blue-600 mt-1">$0.00</p>
             <p id="rep-inv-cost" class="text-[11px] text-slate-500 mt-0.5">Costo: $0.00</p>
           </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <p class="text-[10px] uppercase font-bold text-slate-400">Por Cobrar / Por Pagar</p>
             <p id="rep-receivable" class="text-sm font-black text-amber-600 mt-1">Fiados: $0.00</p>
             <p id="rep-payable" class="text-sm font-black text-red-600">Proveedores: $0.00</p>
@@ -626,13 +620,13 @@
         </div>
 
         <!-- Desglose de Ventas por Producto + Descarga PDF -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-drumstick-bite text-brand-600 mr-1"></i> Ventas por Producto (Periodo Seleccionado)</h3>
               <p class="text-[11px] text-slate-500">Cantidad total vendida y monto recaudado por corte (excluye tickets cancelados)</p>
             </div>
-            <button onclick="downloadProductSalesPdf()" class="bg-red-700 hover:bg-red-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow">
+            <button onclick="downloadProductSalesPdf()" class="bg-red-700 hover:bg-red-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs">
               <i class="fa-solid fa-file-pdf"></i> Descargar PDF por Producto
             </button>
           </div>
@@ -652,7 +646,7 @@
         </div>
 
         <!-- Historial de Ventas del Periodo (Con Folio, Reimpresión y Cancelación Admin) -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-x-auto">
           <div class="p-3.5 border-b border-slate-200 flex items-center justify-between">
             <h3 class="font-extrabold text-sm text-slate-800">Historial de Ventas del Periodo</h3>
             <span class="text-[11px] text-slate-500">Consulta folio, reimprime tickets o anula recibos erróneos</span>
@@ -679,7 +673,7 @@
       <!-- MÓDULO 8: USUARIOS Y AUDITORÍA (SOLO ADMIN)                         -->
       <!-- =================================================================== -->
       <section id="tab-users" class="tab-content hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl shadow-xs border border-slate-200">
           <div>
             <h2 class="text-lg font-extrabold text-slate-800">Usuarios, Roles y Bitácora de Seguridad</h2>
             <p class="text-xs text-slate-500">Administra cuentas de Cajeros, Repartidores y Administradores</p>
@@ -689,7 +683,7 @@
           </button>
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-x-auto">
           <table class="w-full text-left text-xs text-slate-600">
             <thead class="bg-slate-50 text-slate-700 uppercase font-bold text-[10px] border-b">
               <tr>
@@ -704,7 +698,7 @@
           </table>
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-4">
           <h3 class="font-extrabold text-sm text-slate-800 mb-2"><i class="fa-solid fa-shield-halved text-brand-600 mr-1"></i> Últimos Movimientos Registrados (Auditoría)</h3>
           <div id="audit-logs-list" class="max-h-60 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
         </div>
@@ -719,9 +713,9 @@
   <!-- MODAL 1: BÁSCULA / PESO O MONTO EN PESOS ($) -->
   <div id="scale-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
         <h3 id="scale-prod-name" class="font-extrabold text-sm">Corte</h3>
-        <button onclick="closeModal('scale-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('scale-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-4 space-y-3 text-xs">
         <div class="flex justify-between text-slate-600">
@@ -785,9 +779,9 @@
   <!-- MODAL 2: TICKET TÉRMICO DE VENTA (CON LOGO, PDF Y WHATSAPP) -->
   <div id="ticket-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="bg-slate-900 text-white p-3.5 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-3.5 flex justify-between items-center">
         <h3 class="font-extrabold text-sm">Comprobante de Venta</h3>
-        <button onclick="closeModal('ticket-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('ticket-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
       <div class="p-4 overflow-y-auto flex-1 bg-slate-50">
@@ -832,9 +826,9 @@
   <!-- MODAL 3: CONSULTAR / CANCELAR RECIBO DEL DÍA (SOLO ADMIN) -->
   <div id="today-sales-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
-        <h3 class="font-extrabold text-sm"><i class="fa-solid fa-receipt text-amber-400 mr-1"></i> Tickets Cobrados Hoy (Administrador)</h3>
-        <button onclick="closeModal('today-sales-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
+        <h3 class="font-extrabold text-sm"><i class="fa-solid fa-receipt text-amber-300 mr-1"></i> Tickets Cobrados Hoy (Administrador)</h3>
+        <button onclick="closeModal('today-sales-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-4 overflow-y-auto flex-1">
         <table class="w-full text-left text-xs text-slate-600">
@@ -884,9 +878,9 @@
   <!-- MODAL 5: PRODUCTO (CREAR / EDITAR CON FOTO) -->
   <div id="product-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
         <h3 id="product-modal-title" class="font-extrabold text-sm">Nuevo Producto</h3>
-        <button onclick="closeModal('product-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('product-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="product-form" class="p-4 space-y-3 text-xs">
         <input type="hidden" id="prod-id" />
@@ -978,9 +972,9 @@
   <!-- MODAL 7: CLIENTE (CON ALIAS SOLO INTERNO) -->
   <div id="client-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
         <h3 id="client-modal-title" class="font-extrabold text-sm">Registrar Cliente</h3>
-        <button onclick="closeModal('client-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('client-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="client-form" class="p-4 space-y-3 text-xs">
         <input type="hidden" id="client-id" />
@@ -1042,9 +1036,9 @@
   <!-- MODAL 9: NUEVO ENVÍO A DOMICILIO -->
   <div id="delivery-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
         <h3 class="font-extrabold text-sm">Programar Envío a Domicilio</h3>
-        <button onclick="closeModal('delivery-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('delivery-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="delivery-form" class="p-4 space-y-3 text-xs">
         <div>
@@ -1102,9 +1096,9 @@
   <!-- MODAL 10: PROVEEDOR / FACTURA POR PAGAR -->
   <div id="bill-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
         <h3 id="bill-modal-title" class="font-extrabold text-sm">Registrar Cuenta por Pagar</h3>
-        <button onclick="closeModal('bill-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('bill-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="bill-form" class="p-4 space-y-3 text-xs">
         <input type="hidden" id="bill-id" />
@@ -1138,9 +1132,9 @@
   <!-- MODAL 11: USUARIO DEL SISTEMA -->
   <div id="user-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
-      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+      <div class="bg-brand-800 text-white p-4 flex justify-between items-center">
         <h3 id="user-modal-title" class="font-extrabold text-sm">Nuevo Usuario</h3>
-        <button onclick="closeModal('user-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('user-modal')" class="text-brand-200 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="user-form" class="p-4 space-y-3 text-xs">
         <input type="hidden" id="usr-id" />
@@ -1296,7 +1290,6 @@
       document.getElementById('header-user-name').textContent = STATE.user.full_name;
       document.getElementById('header-user-role').textContent = STATE.user.role;
 
-      // Aplicar permisos por rol
       const isAdmin = STATE.user.role === 'admin';
       const isRepartidor = STATE.user.role === 'repartidor';
 
@@ -1366,11 +1359,11 @@
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         if (btn.dataset.tab === tabName) {
-          btn.classList.add('bg-brand-600', 'text-white');
-          btn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+          btn.classList.add('bg-brand-600', 'text-white', 'shadow-xs');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
         } else {
-          btn.classList.remove('bg-brand-600', 'text-white');
-          btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+          btn.classList.remove('bg-brand-600', 'text-white', 'shadow-xs');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
         }
       });
 
@@ -1424,7 +1417,7 @@
       STATE.selectedCategory = cat;
       document.querySelectorAll('.cat-btn').forEach(btn => {
         if (btn.dataset.cat === cat) {
-          btn.className = 'cat-btn bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap';
+          btn.className = 'cat-btn bg-brand-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap';
         } else {
           btn.className = 'cat-btn bg-white text-slate-700 border border-slate-200 px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap hover:bg-slate-50';
         }
@@ -1756,7 +1749,6 @@
         renderTicketModal(data);
         document.getElementById('ticket-modal').classList.remove('hidden');
 
-        // Limpiar carrito y reiniciar cliente a Mostrador
         STATE.cart = [];
         renderCart();
         document.getElementById('cart-cash-received').value = '';
@@ -2500,7 +2492,7 @@
         const waUrl = `https://wa.me/52${(d.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(waMsg)}`;
 
         return `
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3 text-xs">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3 text-xs">
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
@@ -2626,7 +2618,7 @@
         }
 
         return `
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3 text-xs ${s.paid ? 'opacity-70' : ''}">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3 text-xs ${s.paid ? 'opacity-70' : ''}">
           <div>
             <div class="flex justify-between items-start gap-2">
               <h4 class="font-extrabold text-sm text-slate-800">${s.name}</h4>
@@ -2912,7 +2904,6 @@
         document.getElementById('rep-receivable').textContent = `Fiados: $${Number(s.total_receivable).toFixed(2)}`;
         document.getElementById('rep-payable').textContent = `Proveedores: $${Number(s.total_payable).toFixed(2)}`;
 
-        // Agrupar ventas activas por producto
         const prodMap = {};
         data.sales.filter(sale => (sale.status || 'completada') !== 'cancelada').forEach(sale => {
           (sale.items || []).forEach(item => {
@@ -2940,7 +2931,6 @@
           `).join('');
         }
 
-        // Tabla de historial de tickets
         const salesTbody = document.getElementById('rep-sales-tbody');
         if (!data.sales.length) {
           salesTbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400">Sin ventas en este periodo.</td></tr>';
