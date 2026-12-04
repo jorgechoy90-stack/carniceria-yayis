@@ -179,37 +179,46 @@ class AuditLog(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# Actualización automática de columnas nuevas si ya tenías una base de datos previa
-with engine.begin() as conn:
-    if DATABASE_URL:
-        for alter_sql in [
-            "ALTER TABLE products ALTER COLUMN image_url TYPE TEXT",
-            "ALTER TABLE clients ADD COLUMN alias VARCHAR DEFAULT ''",
-            "ALTER TABLE sales ADD COLUMN status VARCHAR DEFAULT 'completada'",
-            "ALTER TABLE sales ADD COLUMN cancel_reason VARCHAR DEFAULT ''",
-            "ALTER TABLE sales ADD COLUMN cancelled_by VARCHAR DEFAULT ''",
-            "ALTER TABLE sales ADD COLUMN cancelled_at TIMESTAMP",
-        ]:
-            try:
+# Actualización automática e independiente de columnas nuevas en PostgreSQL o SQLite
+if DATABASE_URL:
+    pg_migrations = [
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT TRUE",
+        "ALTER TABLE products ALTER COLUMN image_url TYPE TEXT",
+        "ALTER TABLE clients ADD COLUMN IF NOT EXISTS alias VARCHAR DEFAULT ''",
+        "ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS phone VARCHAR DEFAULT ''",
+        "ALTER TABLE sales ADD COLUMN IF NOT EXISTS status VARCHAR DEFAULT 'completada'",
+        "ALTER TABLE sales ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR DEFAULT ''",
+        "ALTER TABLE sales ADD COLUMN IF NOT EXISTS cancelled_by VARCHAR DEFAULT ''",
+        "ALTER TABLE sales ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP",
+        "ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS sale_folio VARCHAR DEFAULT ''",
+        "ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS transit_at TIMESTAMP",
+        "ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP",
+    ]
+    for alter_sql in pg_migrations:
+        try:
+            with engine.begin() as conn:
                 conn.execute(text(alter_sql))
-            except Exception:
-                pass
-    else:
-        for alter_sql in [
-            "ALTER TABLE deliveries ADD COLUMN sale_folio VARCHAR DEFAULT ''",
-            "ALTER TABLE deliveries ADD COLUMN transit_at DATETIME",
-            "ALTER TABLE deliveries ADD COLUMN delivered_at DATETIME",
-            "ALTER TABLE suppliers ADD COLUMN phone VARCHAR DEFAULT ''",
-            "ALTER TABLE clients ADD COLUMN alias VARCHAR DEFAULT ''",
-            "ALTER TABLE sales ADD COLUMN status VARCHAR DEFAULT 'completada'",
-            "ALTER TABLE sales ADD COLUMN cancel_reason VARCHAR DEFAULT ''",
-            "ALTER TABLE sales ADD COLUMN cancelled_by VARCHAR DEFAULT ''",
-            "ALTER TABLE sales ADD COLUMN cancelled_at DATETIME",
-        ]:
-            try:
+        except Exception:
+            pass
+else:
+    sqlite_migrations = [
+        "ALTER TABLE users ADD COLUMN active BOOLEAN DEFAULT 1",
+        "ALTER TABLE deliveries ADD COLUMN sale_folio VARCHAR DEFAULT ''",
+        "ALTER TABLE deliveries ADD COLUMN transit_at DATETIME",
+        "ALTER TABLE deliveries ADD COLUMN delivered_at DATETIME",
+        "ALTER TABLE suppliers ADD COLUMN phone VARCHAR DEFAULT ''",
+        "ALTER TABLE clients ADD COLUMN alias VARCHAR DEFAULT ''",
+        "ALTER TABLE sales ADD COLUMN status VARCHAR DEFAULT 'completada'",
+        "ALTER TABLE sales ADD COLUMN cancel_reason VARCHAR DEFAULT ''",
+        "ALTER TABLE sales ADD COLUMN cancelled_by VARCHAR DEFAULT ''",
+        "ALTER TABLE sales ADD COLUMN cancelled_at DATETIME",
+    ]
+    for alter_sql in sqlite_migrations:
+        try:
+            with engine.begin() as conn:
                 conn.execute(text(alter_sql))
-            except Exception:
-                pass
+        except Exception:
+            pass
 
 
 # ==============================================================================
