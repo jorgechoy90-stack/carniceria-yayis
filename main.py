@@ -738,6 +738,20 @@ def pay_client_debt(client_id: int, payload: DebtPayment, current_user: User = D
     return {"ok": True, "paid": paid_val, "remaining_debt": client.debt}
 
 
+@app.delete("/api/clients/{client_id}")
+def delete_client(client_id: int, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    client = db.query(Client).filter(Client.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    if (client.debt or 0) > 0:
+        raise HTTPException(status_code=400, detail=f"No se puede eliminar a {client.name} porque tiene un saldo fiado pendiente de ${client.debt:.2f}")
+    client_name = client.name
+    db.delete(client)
+    db.commit()
+    log_audit(db, current_user.username, "ELIMINAR_CLIENTE", f"Cliente eliminado: {client_name}")
+    return {"ok": True}
+
+
 # ==============================================================================
 # 9. ENDPOINTS DE PROVEEDORES Y SEMÁFORO DE VENCIMIENTOS
 # ==============================================================================
