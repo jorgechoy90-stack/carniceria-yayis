@@ -1236,6 +1236,8 @@ def executive_report(
                 "client_name": s.client_name,
                 "payment_method": s.payment_method,
                 "total": s.total,
+                "amount_received": s.amount_received,
+                "change_given": s.change_given,
                 "cashier_name": s.cashier_name,
                 "status": s.status or "completada",
                 "cancel_reason": s.cancel_reason or "",
