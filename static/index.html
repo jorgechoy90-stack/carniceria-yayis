@@ -518,7 +518,7 @@
       <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-lg font-extrabold text-slate-800"><i class="fa-solid fa-boxes-stacked text-brand-600 mr-2"></i>Inventario de Carnicería, Precios y Mermas</h2>
-          <p class="text-xs text-slate-500">Gestiona existencias, precios menudeo/mayoreo, fotos de productos, mermas y alertas de stock bajo.</p>
+          <p class="text-xs text-slate-500">Gestiona existencias, precios de venta, costos, fotos de productos, mermas y alertas de stock bajo.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="openMermaModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5">
@@ -1777,14 +1777,27 @@
     });
 
     async function submitSaleToServer(payload) {
+      const btn = document.getElementById('checkout-btn');
+      if (btn) btn.disabled = true;
       try {
         const res = await fetch('/api/sales', {
           method: 'POST',
           headers: apiHeaders(),
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al registrar venta');
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          throw new Error(`Error del servidor (${res.status}): ${rawText.slice(0, 120)}`);
+        }
+        if (!res.ok) {
+          const detail = Array.isArray(data.detail)
+            ? data.detail.map(d => d.msg).join(', ')
+            : (data.detail || 'Error al registrar venta');
+          throw new Error(detail);
+        }
 
         STATE.lastTicketData = data;
         renderTicketModal(data);
@@ -1800,6 +1813,8 @@
         }
       } catch (err) {
         showToast(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
