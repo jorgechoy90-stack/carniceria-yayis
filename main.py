@@ -542,7 +542,7 @@ seed_initial_data()
 # ==============================================================================
 # APLICACIÓN FASTAPI Y ENDPOINTS REST
 # ==============================================================================
-app = FastAPI(title="Carnicería Yayis - ERP & POS", version="3.2.0")
+app = FastAPI(title="Carnicería Yayis - ERP & POS", version="3.3.0")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -705,7 +705,7 @@ def adjust_stock(product_id: int, payload: StockAdjustSchema, current_user: User
     prod = db.query(Product).filter(Product.id == product_id).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
-    prod.stock = round(max(0.0, prod.stock + payload.delta), 3)
+    prod.stock = round(max(0.0, (prod.stock or 0.0) + payload.delta), 3)
     db.commit()
     db.refresh(prod)
     log_audit(db, current_user.username, "AJUSTE_INVENTARIO", f"{prod.name}: {payload.delta:+.3f} {prod.unit} ({payload.reason})")
@@ -725,8 +725,8 @@ def register_merma(payload: MermaCreateSchema, current_user: User = Depends(requ
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     if payload.qty <= 0:
         raise HTTPException(status_code=400, detail="La cantidad de merma debe ser mayor a 0")
-    prod.stock = round(max(0.0, prod.stock - payload.qty), 3)
-    loss = round(payload.qty * prod.cost, 2)
+    prod.stock = round(max(0.0, (prod.stock or 0.0) - payload.qty), 3)
+    loss = round(payload.qty * (prod.cost or 0.0), 2)
     merma = Merma(
         product_id=prod.id,
         product_name=prod.name,
@@ -808,7 +808,7 @@ def pay_client_debt(client_id: int, payload: DebtPaymentSchema, current_user: Us
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
     if payload.amount <= 0:
         raise HTTPException(status_code=400, detail="El abono debe ser mayor a 0")
-    client.debt = round(max(0.0, client.debt - payload.amount), 2)
+    client.debt = round(max(0.0, (client.debt or 0.0) - payload.amount), 2)
     db.commit()
     db.refresh(client)
     log_audit(db, current_user.username, "ABONO_FIADO", f"Cliente {client.name} abonó ${payload.amount:.2f} ({payload.payment_method}). Saldo restante: ${client.debt:.2f}")
@@ -821,121 +821,136 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
     if not payload.items:
         raise HTTPException(status_code=400, detail="El ticket no tiene productos")
 
-    folio = f"YAY-{datetime.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
-    subtotal = 0.0
-    sale_items_objs = []
-    summary_parts = []
+    try:
+        folio = f"YAY-{datetime.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+        subtotal = 0.0
+        sale_items_objs = []
+        summary_parts = []
 
-    for item in payload.items:
-        prod = db.query(Product).filter(Product.id == item.product_id).first()
-        if not prod:
-            raise HTTPException(status_code=404, detail=f"Producto ID {item.product_id} no encontrado")
-        if prod.stock <= 0:
-            raise HTTPException(status_code=400, detail=f"Producto agotado sin existencias: {prod.name}")
-        if item.qty > prod.stock:
-            raise HTTPException(status_code=400, detail=f"Stock insuficiente para {prod.name} (disponible: {prod.stock:.3f} {prod.unit})")
-        line_sub = round(item.qty * item.unit_price, 2)
-        subtotal = round(subtotal + line_sub, 2)
-        prod.stock = round(max(0.0, prod.stock - item.qty), 3)
+        for item in payload.items:
+            prod = db.query(Product).filter(Product.id == item.product_id).first()
+            if not prod:
+                raise HTTPException(status_code=404, detail=f"Producto ID {item.product_id} no encontrado")
+            current_stock = float(prod.stock or 0.0)
+            if current_stock <= 0:
+                raise HTTPException(status_code=400, detail=f"Producto agotado sin existencias: {prod.name}")
+            if item.qty > current_stock + 0.001:
+                raise HTTPException(status_code=400, detail=f"Stock insuficiente para {prod.name} (disponible: {current_stock:.3f} {prod.unit})")
+            line_sub = round(float(item.qty) * float(item.unit_price), 2)
+            subtotal = round(subtotal + line_sub, 2)
+            prod.stock = round(max(0.0, current_stock - float(item.qty)), 3)
 
-        sale_items_objs.append(
-            SaleItem(
-                product_id=prod.id,
-                product_name=prod.name,
-                unit=prod.unit,
-                qty=round(item.qty, 3),
-                unit_price=round(item.unit_price, 2),
-                subtotal=line_sub,
+            sale_items_objs.append(
+                SaleItem(
+                    product_id=prod.id,
+                    product_name=prod.name or "Producto",
+                    unit=prod.unit or "kg",
+                    qty=round(float(item.qty), 3),
+                    unit_price=round(float(item.unit_price), 2),
+                    subtotal=line_sub,
+                )
             )
-        )
-        summary_parts.append(f"{item.qty:g} {prod.unit} {prod.name}")
+            summary_parts.append(f"{float(item.qty):g} {prod.unit or 'kg'} {prod.name}")
 
-    total = round(max(0.0, subtotal - payload.discount), 2)
-    change_given = round(max(0.0, payload.amount_received - total), 2) if payload.payment_method == "efectivo" else 0.0
+        discount_val = round(float(payload.discount or 0.0), 2)
+        total = round(max(0.0, subtotal - discount_val), 2)
+        received_val = round(float(payload.amount_received or total), 2)
+        change_given = round(max(0.0, received_val - total), 2) if payload.payment_method == "efectivo" else 0.0
 
-    # Actualizar cliente (crédito fiado y puntos de lealtad)
-    client_obj = None
-    if payload.client_id:
-        client_obj = db.query(Client).filter(Client.id == payload.client_id).first()
-        if client_obj:
-            if payload.payment_method == "credito":
-                new_debt = round(client_obj.debt + total, 2)
-                if client_obj.credit_limit > 0 and new_debt > client_obj.credit_limit:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"Límite de crédito excedido para {client_obj.name} (Límite: ${client_obj.credit_limit:.2f}, Saldo actual: ${client_obj.debt:.2f})"
-                    )
-                client_obj.debt = new_debt
-            earned_pts = int(total // 20)
-            client_obj.points = (client_obj.points or 0) + earned_pts
+        # Actualizar cliente (crédito fiado y puntos de lealtad)
+        client_obj = None
+        if payload.client_id:
+            client_obj = db.query(Client).filter(Client.id == payload.client_id).first()
+            if client_obj:
+                if payload.payment_method == "credito":
+                    curr_debt = float(client_obj.debt or 0.0)
+                    cred_limit = float(client_obj.credit_limit or 0.0)
+                    new_debt = round(curr_debt + total, 2)
+                    if cred_limit > 0 and new_debt > cred_limit:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Límite de crédito excedido para {client_obj.name} (Límite: ${cred_limit:.2f}, Saldo actual: ${curr_debt:.2f})"
+                        )
+                    client_obj.debt = new_debt
+                earned_pts = int(total // 20)
+                client_obj.points = int(client_obj.points or 0) + earned_pts
 
-    sale = Sale(
-        folio=folio,
-        client_id=client_obj.id if client_obj else None,
-        client_name=client_obj.name if client_obj else (payload.client_name or "Mostrador / Público General"),
-        payment_method=payload.payment_method,
-        price_tier=payload.price_tier,
-        subtotal=subtotal,
-        discount=round(payload.discount, 2),
-        total=total,
-        amount_received=round(payload.amount_received, 2),
-        change_given=change_given,
-        is_delivery=payload.is_delivery,
-        cashier_name=current_user.full_name,
-        status="completada",
-        items=sale_items_objs,
-    )
-    db.add(sale)
-
-    delivery_created = None
-    if payload.is_delivery:
-        d_folio = f"ENV-{uuid.uuid4().hex[:4].upper()}"
-        d_info = payload.delivery_info
-        delivery_created = Delivery(
-            folio=d_folio,
-            sale_folio=folio,
-            client_name=sale.client_name,
-            phone=(d_info.phone if d_info else "") or (client_obj.phone if client_obj else ""),
-            address=(d_info.address if d_info and d_info.address else "") or (client_obj.address if client_obj and client_obj.address else "Domicilio registrado del cliente"),
-            reference=(d_info.reference if d_info else "") or "",
-            items_summary=", ".join(summary_parts),
+        sale = Sale(
+            folio=folio,
+            client_id=client_obj.id if client_obj else None,
+            client_name=client_obj.name if client_obj else (payload.client_name or "Mostrador / Público General"),
+            payment_method=payload.payment_method or "efectivo",
+            price_tier=payload.price_tier or "menudeo",
+            subtotal=subtotal,
+            discount=discount_val,
             total=total,
-            payment_status=(d_info.payment_status if d_info and d_info.payment_status else None) or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
-            driver_name=(d_info.driver_name if d_info and d_info.driver_name else None) or "Por asignar",
-            status="Pendiente",
+            amount_received=received_val,
+            change_given=change_given,
+            is_delivery=bool(payload.is_delivery),
+            cashier_name=current_user.full_name or current_user.username,
+            status="completada",
+            cancel_reason="",
+            cancelled_by="",
+            items=sale_items_objs,
         )
-        db.add(delivery_created)
+        db.add(sale)
 
-    db.commit()
-    db.refresh(sale)
-    log_audit(db, current_user.username, "VENTA", f"Folio {sale.folio} | Total ${sale.total:.2f} | {sale.payment_method}")
+        delivery_created = None
+        if payload.is_delivery:
+            d_folio = f"ENV-{uuid.uuid4().hex[:4].upper()}"
+            d_info = payload.delivery_info
+            delivery_created = Delivery(
+                folio=d_folio,
+                sale_folio=folio,
+                client_name=sale.client_name,
+                phone=(d_info.phone if d_info else "") or (client_obj.phone if client_obj else ""),
+                address=(d_info.address if d_info and d_info.address else "") or (client_obj.address if client_obj and client_obj.address else "Domicilio registrado del cliente"),
+                reference=(d_info.reference if d_info else "") or "",
+                items_summary=", ".join(summary_parts),
+                total=total,
+                payment_status=(d_info.payment_status if d_info and d_info.payment_status else None) or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
+                driver_name=(d_info.driver_name if d_info and d_info.driver_name else None) or "Por asignar",
+                status="Pendiente",
+            )
+            db.add(delivery_created)
 
-    return {
-        "id": sale.id,
-        "folio": sale.folio,
-        "client_name": sale.client_name,
-        "payment_method": sale.payment_method,
-        "price_tier": sale.price_tier,
-        "subtotal": sale.subtotal,
-        "discount": sale.discount,
-        "total": sale.total,
-        "amount_received": sale.amount_received,
-        "change_given": sale.change_given,
-        "cashier_name": sale.cashier_name,
-        "status": sale.status,
-        "created_at": sale.created_at.isoformat(),
-        "delivery_folio": delivery_created.folio if delivery_created else None,
-        "items": [
-            {
-                "product_name": i.product_name,
-                "unit": i.unit,
-                "qty": i.qty,
-                "unit_price": i.unit_price,
-                "subtotal": i.subtotal,
-            }
-            for i in sale.items
-        ],
-    }
+        db.commit()
+        db.refresh(sale)
+        log_audit(db, current_user.username, "VENTA", f"Folio {sale.folio} | Total ${sale.total:.2f} | {sale.payment_method}")
+
+        created_iso = sale.created_at.isoformat() if sale.created_at else datetime.now().isoformat()
+        return {
+            "id": sale.id,
+            "folio": sale.folio,
+            "client_name": sale.client_name,
+            "payment_method": sale.payment_method,
+            "price_tier": sale.price_tier,
+            "subtotal": sale.subtotal,
+            "discount": sale.discount,
+            "total": sale.total,
+            "amount_received": sale.amount_received,
+            "change_given": sale.change_given,
+            "cashier_name": sale.cashier_name,
+            "status": sale.status,
+            "created_at": created_iso,
+            "delivery_folio": delivery_created.folio if delivery_created else None,
+            "items": [
+                {
+                    "product_name": i.product_name,
+                    "unit": i.unit,
+                    "qty": i.qty,
+                    "unit_price": i.unit_price,
+                    "subtotal": i.subtotal,
+                }
+                for i in sale.items
+            ],
+        }
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al guardar la venta: {str(exc)}")
 
 
 @app.post("/api/sales/{sale_id}/cancel")
@@ -950,13 +965,13 @@ def cancel_sale(sale_id: int, payload: SaleCancelSchema, current_user: User = De
     for item in sale.items:
         prod = db.query(Product).filter(Product.id == item.product_id).first()
         if prod:
-            prod.stock = round(prod.stock + item.qty, 3)
+            prod.stock = round((prod.stock or 0.0) + item.qty, 3)
 
     # 2. Si fue nota fiada (crédito), descontar la deuda al cliente
     if sale.payment_method == "credito" and sale.client_id:
         client_obj = db.query(Client).filter(Client.id == sale.client_id).first()
         if client_obj:
-            client_obj.debt = round(max(0.0, client_obj.debt - sale.total), 2)
+            client_obj.debt = round(max(0.0, (client_obj.debt or 0.0) - sale.total), 2)
             earned_pts = int(sale.total // 20)
             client_obj.points = max(0, (client_obj.points or 0) - earned_pts)
 
@@ -1018,7 +1033,7 @@ def list_sales(
             "status": s.status or "completada",
             "cancel_reason": s.cancel_reason or "",
             "cancelled_by": s.cancelled_by or "",
-            "created_at": s.created_at.isoformat(),
+            "created_at": s.created_at.isoformat() if s.created_at else datetime.now().isoformat(),
             "items": [
                 {
                     "product_name": i.product_name,
@@ -1281,7 +1296,7 @@ def get_executive_report(
                 "status": s.status or "completada",
                 "cancel_reason": s.cancel_reason or "",
                 "cancelled_by": s.cancelled_by or "",
-                "created_at": s.created_at.isoformat(),
+                "created_at": s.created_at.isoformat() if s.created_at else datetime.now().isoformat(),
                 "items": [
                     {
                         "product_name": i.product_name,
