@@ -92,53 +92,77 @@
   <!-- ===================================================================== -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col">
 
-    <!-- BARRA SUPERIOR EN COLOR ROJO CLÁSICO -->
-    <header class="bg-brand-800 text-white shadow-md sticky top-0 z-30">
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 shrink-0">
-          <img src="/static/logo.jpeg" onerror="this.src='https://placehold.co/40x40/7f1d1d/ffffff?text=Y'" alt="Logo Yayis" class="w-10 h-10 rounded-full object-cover border-2 border-white bg-white shadow-xs" />
-          <div>
-            <span class="font-extrabold text-base sm:text-lg tracking-tight block leading-none">CARNICERÍA YAYIS</span>
-            <span class="text-[10px] text-brand-200 uppercase tracking-wider">Control Total POS & ERP</span>
+    <!-- BARRA SUPERIOR PROFESIONAL EN COLOR ROJO CLÁSICO -->
+    <header class="bg-gradient-to-r from-brand-900 via-brand-800 to-brand-900 text-white shadow-lg sticky top-0 z-30 border-b border-brand-700/60">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6">
+        <!-- FILA SUPERIOR: MARCA Y PERFIL DE USUARIO -->
+        <div class="h-14 flex items-center justify-between gap-3 border-b border-brand-700/50">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="/static/logo.jpeg" onerror="this.src='https://placehold.co/40x40/7f1d1d/ffffff?text=Y'" alt="Logo Yayis" class="w-10 h-10 rounded-full object-cover border-2 border-white/90 bg-white shadow-sm shrink-0" />
+            <div class="truncate">
+              <span class="font-black text-base sm:text-lg tracking-tight block leading-tight truncate">CARNICERÍA YAYIS</span>
+              <span class="text-[10px] text-brand-200 uppercase tracking-widest font-semibold block">Sistema Integral POS & ERP</span>
+            </div>
+          </div>
+
+          <!-- USUARIO ACTUAL Y SALIR -->
+          <div class="flex items-center gap-2.5 shrink-0">
+            <div class="flex items-center gap-2 bg-brand-950/50 border border-brand-700/60 px-3 py-1.5 rounded-xl">
+              <div class="w-7 h-7 rounded-full bg-brand-700 flex items-center justify-center text-amber-300 text-xs font-black">
+                <i class="fa-solid fa-user"></i>
+              </div>
+              <div class="text-left leading-tight">
+                <p id="current-user-name" class="text-xs font-bold text-white truncate max-w-[130px] sm:max-w-[180px]">Administrador</p>
+                <p id="current-user-role" class="text-[10px] text-amber-300 uppercase font-extrabold tracking-wide">Admin</p>
+              </div>
+            </div>
+            <button type="button" onclick="logout()" title="Cerrar Sesión"
+              class="bg-brand-950 hover:bg-red-950 border border-brand-700/60 text-brand-100 hover:text-white px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-right-from-bracket text-red-300"></i>
+              <span class="hidden sm:inline">Salir</span>
+            </button>
           </div>
         </div>
 
-        <!-- NAVEGACIÓN PRINCIPAL -->
-        <nav class="flex items-center gap-1 overflow-x-auto py-1">
-          <button onclick="switchTab('pos')" id="nav-pos" class="nav-btn pos-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-white text-brand-800 shadow-xs transition shrink-0">
-            <i class="fa-solid fa-cash-register"></i> <span>Punto de Venta</span>
+        <!-- FILA INFERIOR: MENÚ DE MÓDULOS AMPLIO Y DE FÁCIL ACCESO -->
+        <nav aria-label="Módulos del sistema" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-2 no-scrollbar">
+          <button type="button" onclick="switchTab('pos')" id="nav-pos"
+            class="nav-btn pos-only px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 bg-white text-brand-800 shadow-sm transition shrink-0">
+            <i class="fa-solid fa-cash-register text-sm"></i>
+            <span>Punto de Venta</span>
           </button>
-          <button onclick="switchTab('deliveries')" id="nav-deliveries" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 transition shrink-0">
-            <i class="fa-solid fa-motorcycle"></i> <span>Envíos Domicilio</span>
-            <span id="badge-pending-deliveries" class="bg-amber-400 text-slate-900 text-[10px] font-black px-1.5 py-0.2 rounded-full">0</span>
+          <button type="button" onclick="switchTab('deliveries')" id="nav-deliveries"
+            class="nav-btn px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-brand-100 hover:bg-brand-700/80 transition shrink-0">
+            <i class="fa-solid fa-motorcycle text-sm"></i>
+            <span>Envíos a Domicilio</span>
+            <span id="badge-pending-deliveries" class="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full shadow-2xs">0</span>
           </button>
-          <button onclick="switchTab('crm')" id="nav-crm" class="nav-btn pos-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 transition shrink-0">
-            <i class="fa-solid fa-users"></i> <span>Clientes & Fiados</span>
+          <button type="button" onclick="switchTab('crm')" id="nav-crm"
+            class="nav-btn pos-only px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-brand-100 hover:bg-brand-700/80 transition shrink-0">
+            <i class="fa-solid fa-users text-sm"></i>
+            <span>Clientes y Fiados</span>
           </button>
-          <button onclick="switchTab('cash')" id="nav-cash" class="nav-btn pos-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 transition shrink-0">
-            <i class="fa-solid fa-vault"></i> <span>Corte & Gastos</span>
+          <button type="button" onclick="switchTab('cash')" id="nav-cash"
+            class="nav-btn pos-only px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-brand-100 hover:bg-brand-700/80 transition shrink-0">
+            <i class="fa-solid fa-vault text-sm"></i>
+            <span>Corte y Gastos</span>
           </button>
-          <button onclick="switchTab('inventory')" id="nav-inventory" class="nav-btn admin-only hidden px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 transition shrink-0">
-            <i class="fa-solid fa-boxes-stacked"></i> <span>Inventario & Mermas</span>
+          <button type="button" onclick="switchTab('inventory')" id="nav-inventory"
+            class="nav-btn admin-only hidden px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-brand-100 hover:bg-brand-700/80 transition shrink-0">
+            <i class="fa-solid fa-boxes-stacked text-sm"></i>
+            <span>Inventario y Mermas</span>
           </button>
-          <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn admin-only hidden px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 transition shrink-0">
-            <i class="fa-solid fa-chart-line"></i> <span>Reporte Remoto</span>
+          <button type="button" onclick="switchTab('reports')" id="nav-reports"
+            class="nav-btn admin-only hidden px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-brand-100 hover:bg-brand-700/80 transition shrink-0">
+            <i class="fa-solid fa-chart-line text-sm"></i>
+            <span>Reportes</span>
           </button>
-          <button onclick="switchTab('users')" id="nav-users" class="nav-btn admin-only hidden px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 transition shrink-0">
-            <i class="fa-solid fa-user-shield"></i> <span>Usuarios</span>
+          <button type="button" onclick="switchTab('users')" id="nav-users"
+            class="nav-btn admin-only hidden px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-brand-100 hover:bg-brand-700/80 transition shrink-0">
+            <i class="fa-solid fa-user-shield text-sm"></i>
+            <span>Usuarios</span>
           </button>
         </nav>
-
-        <!-- USUARIO ACTUAL Y SALIR -->
-        <div class="flex items-center gap-2 shrink-0">
-          <div class="hidden md:block text-right">
-            <p id="current-user-name" class="text-xs font-bold leading-none">Administrador</p>
-            <p id="current-user-role" class="text-[10px] text-amber-300 uppercase font-semibold">Admin</p>
-          </div>
-          <button onclick="logout()" title="Cerrar Sesión" class="bg-brand-900 hover:bg-red-950 text-white p-2 rounded-lg text-xs transition">
-            <i class="fa-solid fa-power-off"></i>
-          </button>
-        </div>
       </div>
     </header>
 
@@ -1291,13 +1315,13 @@
       document.getElementById(`tab-${tabName}`).classList.remove('hidden');
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.remove('bg-white', 'text-brand-800', 'shadow-xs');
-        btn.classList.add('text-brand-100', 'hover:bg-brand-700');
+        btn.classList.remove('bg-white', 'text-brand-800', 'shadow-sm', 'font-extrabold');
+        btn.classList.add('text-brand-100', 'hover:bg-brand-700/80', 'font-bold');
       });
       const activeBtn = document.getElementById(`nav-${tabName}`);
       if (activeBtn) {
-        activeBtn.classList.remove('text-brand-100', 'hover:bg-brand-700');
-        activeBtn.classList.add('bg-white', 'text-brand-800', 'shadow-xs');
+        activeBtn.classList.remove('text-brand-100', 'hover:bg-brand-700/80', 'font-bold');
+        activeBtn.classList.add('bg-white', 'text-brand-800', 'shadow-sm', 'font-extrabold');
       }
 
       if (tabName === 'deliveries') loadDeliveries();
