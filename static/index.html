@@ -1743,9 +1743,23 @@
       const subtotal = round2(STATE.cart.reduce((acc, i) => acc + i.subtotal, 0));
       const discount = parseFloat(document.getElementById('cart-discount').value) || 0;
       const total = round2(Math.max(0, subtotal - discount));
-      const received = STATE.paymentMethod === 'efectivo'
-        ? (parseFloat(document.getElementById('cart-received').value) || total)
-        : total;
+      const receivedRaw = document.getElementById('cart-received').value.trim();
+      const received = parseFloat(receivedRaw);
+
+      if (STATE.paymentMethod === 'efectivo') {
+        if (!receivedRaw || isNaN(received) || received <= 0) {
+          showToast('Ingresa el monto recibido en efectivo para poder cobrar', 'error');
+          document.getElementById('cart-received').focus();
+          return;
+        }
+        if (received < total) {
+          showToast(`El monto recibido ($${received.toFixed(2)}) es menor al total ($${total.toFixed(2)})`, 'error');
+          document.getElementById('cart-received').focus();
+          return;
+        }
+      }
+
+      const finalReceived = STATE.paymentMethod === 'efectivo' ? received : total;
 
       const isDelivery = document.getElementById('cart-is-delivery').checked;
 
@@ -1755,7 +1769,7 @@
         payment_method: STATE.paymentMethod,
         price_tier: STATE.priceTier,
         discount,
-        amount_received: received,
+        amount_received: finalReceived,
         is_delivery: isDelivery,
         delivery_info: null,
         items: STATE.cart.map(i => ({ product_id: i.product_id, qty: i.qty, unit_price: i.unit_price })),
