@@ -3,56 +3,72 @@ import json
 import uuid
 import base64
 from datetime import datetime, timedelta
-from typing import List, Optional
+from typing import Optional, List
 
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, DateTime, Text, text
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
+
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, text
+from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
+
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 
 # ==============================================================================
-# 1. CONFIGURACIÓN GENERAL Y BASE DE DATOS (SQLite Local o PostgreSQL Nube)
+# CONFIGURACIÓN DE BASE DE DATOS (PERSISTENTE EN NUBE O LOCAL) Y SEGURIDAD
 # ==============================================================================
-SECRET_KEY = os.environ.get("SECRET_KEY", "CARNICERIA_YAYIS_SUPER_SECRETO_2026_CAMBIAR_EN_PROD")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 14  # 14 horas de turno
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+UPLOADS_DIR = os.path.join(STATIC_DIR, "uploads")
+os.makedirs(UPLOADS_DIR, exist_ok=True)
 
-# Si defines DATABASE_URL (ej. Render / Neon PostgreSQL), se conecta automáticamente a la nube
-DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
 if DATABASE_URL:
     if DATABASE_URL.startswith("postgres://"):
         DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
-    engine = create_engine(DATABASE_URL)
+    if DATABASE_URL.startswith("postgresql://") and "+psycopg" not in DATABASE_URL and "+psycopg2" not in DATABASE_URL:
+        DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 else:
-    SQLALCHEMY_DATABASE_URL = "sqlite:///./yayis.db"
+    DB_PATH = os.path.join(BASE_DIR, "yayis.db")
+    SQLALCHEMY_DATABASE_URL = f"sqlite:///{DB_PATH}"
     engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+SECRET_KEY = os.environ.get("SECRET_KEY", "carniceria_yayis_super_secret_key_2026_mx")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 14
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
-os.makedirs("static/uploads", exist_ok=True)
-
 
 # ==============================================================================
-# 2. MODELOS DE BASE DE DATOS (TABLAS SQL)
+# MODELOS SQLALCHEMY (BASE DE DATOS RELACIONAL)
 # ==============================================================================
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
     full_name = Column(String, nullable=False)
-    role = Column(String, default="cajero")  # admin | cajero | repartidor
+    role = Column(String, default="cajero")  # admin, cajero, repartidor
     hashed_password = Column(String, nullable=False)
     active = Column(Boolean, default=True)
+
+
+class Supplier(Base):
+    __tablename__ = "suppliers"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    contact = Column(String, default="")
+    phone = Column(String, default="")
+    notes = Column(String, default="")
 
 
 class Product(Base):
@@ -60,9 +76,10 @@ class Product(Base):
     id = Column(Integer, primary_key=True, index=True)
     sku = Column(String, unique=True, index=True, nullable=False)
     name = Column(String, nullable=False)
-    category = Column(String, nullable=False)  # res | puerco | pollo | preparados | insumos
-    unit = Column(String, default="kg")        # kg | pza
-    price = Column(Float, nullable=False)
+    category = Column(String, index=True, nullable=False)  # Res, Cerdo, Pollo, Procesados, Abarrotes
+    unit = Column(String, default="kg")  # kg, pza
+    price_retail = Column(Float, nullable=False)
+    price_wholesale = Column(Float, nullable=False)
     cost = Column(Float, default=0.0)
     stock = Column(Float, default=0.0)
     min_stock = Column(Float, default=5.0)
@@ -75,59 +92,67 @@ class Client(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, nullable=False)
     alias = Column(String, default="")
-    phone = Column(String, nullable=False)
-    address = Column(String, default="")
-    birthday = Column(String, default="")
-    debt = Column(Float, default=0.0)
-    notes = Column(Text, default="")
-
-
-class Supplier(Base):
-    __tablename__ = "suppliers"
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, nullable=False)
     phone = Column(String, default="")
-    concept = Column(String, nullable=False)
-    amount = Column(Float, default=0.0)
-    due_date = Column(String, nullable=False)  # YYYY-MM-DD
-    paid = Column(Boolean, default=False)
-    paid_at = Column(DateTime, nullable=True)
+    address = Column(String, default="")
+    birthday = Column(String, default="")  # YYYY-MM-DD
+    credit_limit = Column(Float, default=0.0)
+    debt = Column(Float, default=0.0)
+    points = Column(Integer, default=0)
+    notes = Column(String, default="")
 
 
 class Sale(Base):
     __tablename__ = "sales"
     id = Column(Integer, primary_key=True, index=True)
     folio = Column(String, unique=True, index=True, nullable=False)
-    client_id = Column(Integer, nullable=True)
+    client_id = Column(Integer, ForeignKey("clients.id"), nullable=True)
     client_name = Column(String, default="Mostrador / Público General")
-    payment_method = Column(String, nullable=False)  # efectivo | transferencia | credito
-    subtotal = Column(Float, nullable=False)
-    total = Column(Float, nullable=False)
+    payment_method = Column(String, default="efectivo")  # efectivo, transferencia, tarjeta, credito
+    price_tier = Column(String, default="menudeo")  # menudeo, mayoreo
+    subtotal = Column(Float, default=0.0)
+    discount = Column(Float, default=0.0)
+    total = Column(Float, default=0.0)
     amount_received = Column(Float, default=0.0)
     change_given = Column(Float, default=0.0)
-    items_json = Column(Text, nullable=False)
-    cashier_name = Column(String, default="Sistema")
-    status = Column(String, default="completada")  # completada | cancelada
+    is_delivery = Column(Boolean, default=False)
+    cashier_name = Column(String, default="Caja")
+    status = Column(String, default="completada")  # completada, cancelada
     cancel_reason = Column(String, default="")
     cancelled_by = Column(String, default="")
     cancelled_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.now)
 
+    items = relationship("SaleItem", back_populates="sale", cascade="all, delete-orphan")
+
+
+class SaleItem(Base):
+    __tablename__ = "sale_items"
+    id = Column(Integer, primary_key=True, index=True)
+    sale_id = Column(Integer, ForeignKey("sales.id"))
+    product_id = Column(Integer, ForeignKey("products.id"))
+    product_name = Column(String, nullable=False)
+    unit = Column(String, default="kg")
+    qty = Column(Float, nullable=False)
+    unit_price = Column(Float, nullable=False)
+    subtotal = Column(Float, nullable=False)
+
+    sale = relationship("Sale", back_populates="items")
+
 
 class Delivery(Base):
     __tablename__ = "deliveries"
     id = Column(Integer, primary_key=True, index=True)
-    code = Column(String, unique=True, index=True, nullable=False)
+    folio = Column(String, unique=True, index=True, nullable=False)
     sale_folio = Column(String, default="")
     client_name = Column(String, nullable=False)
-    phone = Column(String, nullable=False)
+    phone = Column(String, default="")
     address = Column(String, nullable=False)
     reference = Column(String, default="")
-    driver = Column(String, default="Moto 1")
-    payment_status = Column(String, default="Pagado")  # Pagado | Cobrar al entregar
-    total = Column(Float, default=0.0)
     items_summary = Column(Text, default="")
-    status = Column(String, default="Pendiente")  # Pendiente | En Camino | Entregado
+    total = Column(Float, default=0.0)
+    payment_status = Column(String, default="Pagado")  # Pagado, Cobrar al entregar
+    driver_name = Column(String, default="Por asignar")
+    status = Column(String, default="Pendiente")  # Pendiente, En Camino, Entregado
     created_at = Column(DateTime, default=datetime.now)
     transit_at = Column(DateTime, nullable=True)
     delivered_at = Column(DateTime, nullable=True)
@@ -137,18 +162,21 @@ class Expense(Base):
     __tablename__ = "expenses"
     id = Column(Integer, primary_key=True, index=True)
     concept = Column(String, nullable=False)
-    category = Column(String, default="Operativo")
+    category = Column(String, default="Operación")  # Insumos, Proveedores, Servicios, Nómina
     amount = Column(Float, nullable=False)
+    user_name = Column(String, default="Admin")
     created_at = Column(DateTime, default=datetime.now)
 
 
 class Merma(Base):
     __tablename__ = "mermas"
     id = Column(Integer, primary_key=True, index=True)
-    product_id = Column(Integer, nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"))
     product_name = Column(String, nullable=False)
-    quantity = Column(Float, nullable=False)
-    reason = Column(String, nullable=False)
+    qty = Column(Float, nullable=False)
+    reason = Column(String, nullable=False)  # Hueso/Recorte, Caducidad, Temperatura, Otro
+    cost_loss = Column(Float, default=0.0)
+    user_name = Column(String, default="Admin")
     created_at = Column(DateTime, default=datetime.now)
 
 
@@ -168,19 +196,29 @@ class CashClosing(Base):
     closed_at = Column(DateTime, default=datetime.now)
 
 
+class CashOpening(Base):
+    __tablename__ = "cash_openings"
+    id = Column(Integer, primary_key=True, index=True)
+    date_str = Column(String, index=True, nullable=False)  # YYYY-MM-DD
+    initial_fund = Column(Float, default=1500.0)
+    notes = Column(String, default="")
+    opened_by = Column(String, default="Caja")
+    opened_at = Column(DateTime, default=datetime.now)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, nullable=False)
     action = Column(String, nullable=False)
-    detail = Column(Text, default="")
+    details = Column(Text, default="")
     created_at = Column(DateTime, default=datetime.now)
 
 
 Base.metadata.create_all(bind=engine)
 
 
-# Migración automática universal: garantiza que TODAS las columnas de TODAS las tablas existan sin borrar datos
+# Migración automática universal: garantiza que TODAS las columnas de TODAS las tablas existan
 def auto_sync_all_columns():
     for table_name, table in Base.metadata.tables.items():
         for col in table.columns:
@@ -229,121 +267,102 @@ auto_sync_all_columns()
 
 
 # ==============================================================================
-# 3. ESQUEMAS PYDANTIC (VALIDACIÓN DE DATOS)
+# ESQUEMAS PYDANTIC (VALIDACIÓN DE ENTRADA/SALIDA)
 # ==============================================================================
-class ProductCreate(BaseModel):
+class ProductSchema(BaseModel):
     sku: str
     name: str
     category: str
     unit: str = "kg"
-    price: float
+    price_retail: float
+    price_wholesale: float
     cost: float = 0.0
     stock: float = 0.0
     min_stock: float = 5.0
     image_url: Optional[str] = ""
 
 
-class ProductUpdate(BaseModel):
-    sku: Optional[str] = None
-    name: Optional[str] = None
-    category: Optional[str] = None
-    unit: Optional[str] = None
-    price: Optional[float] = None
-    cost: Optional[float] = None
-    stock: Optional[float] = None
-    min_stock: Optional[float] = None
-    image_url: Optional[str] = None
+class StockAdjustSchema(BaseModel):
+    delta: float
+    reason: str = "Entrada de mercancía / Compra"
 
 
-class ClientCreate(BaseModel):
+class MermaCreateSchema(BaseModel):
+    product_id: int
+    qty: float
+    reason: str
+
+
+class ClientSchema(BaseModel):
     name: str
     alias: Optional[str] = ""
-    phone: str
+    phone: Optional[str] = ""
     address: Optional[str] = ""
     birthday: Optional[str] = ""
+    credit_limit: float = 0.0
     debt: float = 0.0
+    points: int = 0
     notes: Optional[str] = ""
 
 
-class DebtPayment(BaseModel):
+class DebtPaymentSchema(BaseModel):
     amount: float
+    payment_method: str = "efectivo"
 
 
-class SupplierCreate(BaseModel):
-    name: str
-    phone: Optional[str] = ""
-    concept: str
-    amount: float
-    due_date: str
-
-
-class SupplierUpdate(BaseModel):
-    name: str
-    phone: Optional[str] = ""
-    concept: str
-    amount: float
-    due_date: str
-
-
-class SaleItemSchema(BaseModel):
+class SaleItemInput(BaseModel):
     product_id: int
-    sku: str
-    name: str
-    unit: str
-    price: float
     qty: float
-    note: Optional[str] = ""
+    unit_price: float
 
 
-class SaleCreate(BaseModel):
+class DeliveryInput(BaseModel):
+    phone: Optional[str] = ""
+    address: str
+    reference: Optional[str] = ""
+    driver_name: Optional[str] = "Por asignar"
+    payment_status: Optional[str] = "Pagado"
+
+
+class SaleCreateSchema(BaseModel):
     client_id: Optional[int] = None
     client_name: str = "Mostrador / Público General"
-    payment_method: str
+    payment_method: str = "efectivo"
+    price_tier: str = "menudeo"
+    discount: float = 0.0
     amount_received: float = 0.0
-    items: List[SaleItemSchema]
-    create_delivery: bool = False
-    delivery_phone: Optional[str] = ""
-    delivery_address: Optional[str] = ""
-    delivery_reference: Optional[str] = ""
-    delivery_driver: Optional[str] = "Moto 1"
+    is_delivery: bool = False
+    delivery_info: Optional[DeliveryInput] = None
+    items: List[SaleItemInput]
 
 
 class SaleCancelSchema(BaseModel):
-    reason: Optional[str] = "Error de captura"
+    reason: str = "Error de captura en producto o cantidad"
 
 
-class DeliveryCreate(BaseModel):
-    sale_folio: Optional[str] = ""
-    client_name: str
-    phone: str
-    address: str
-    reference: Optional[str] = ""
-    driver: str = "Moto 1"
-    payment_status: str = "Pagado"
-    total: float = 0.0
-    items_summary: Optional[str] = ""
-
-
-class DeliveryStatusUpdate(BaseModel):
+class DeliveryStatusSchema(BaseModel):
     status: str
+    driver_name: Optional[str] = None
+    payment_status: Optional[str] = None
 
 
-class ExpenseCreate(BaseModel):
+class ExpenseCreateSchema(BaseModel):
     concept: str
-    category: str = "Operativo"
+    category: str = "Operación"
     amount: float
-
-
-class MermaCreate(BaseModel):
-    product_id: int
-    quantity: float
-    reason: str
+    created_at: Optional[str] = None
 
 
 class CashCloseSchema(BaseModel):
     date_str: str
     initial_fund: float
     declared_cash: float
+
+
+class CashOpenSchema(BaseModel):
+    date_str: str
+    initial_fund: float
+    notes: Optional[str] = ""
 
 
 class UserCreateSchema(BaseModel):
@@ -356,12 +375,19 @@ class UserCreateSchema(BaseModel):
 class UserUpdateSchema(BaseModel):
     full_name: str
     role: str
+    password: Optional[str] = None
     active: bool = True
-    password: Optional[str] = ""
+
+
+class SupplierCreateSchema(BaseModel):
+    name: str
+    contact: Optional[str] = ""
+    phone: Optional[str] = ""
+    notes: Optional[str] = ""
 
 
 # ==============================================================================
-# 4. SEGURIDAD, AUTENTICACIÓN Y SEED INICIAL
+# UTILIDADES DE SEGURIDAD Y DEPENDENCIAS
 # ==============================================================================
 def get_db():
     db = SessionLocal()
@@ -371,11 +397,11 @@ def get_db():
         db.close()
 
 
-def verify_password(plain_password, hashed_password):
+def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
-def get_password_hash(password):
+def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 
@@ -386,7 +412,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Sesión expirada o credenciales inválidas",
@@ -399,92 +425,113 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             raise credentials_exception
     except JWTError:
         raise credentials_exception
-    user = db.query(User).filter(User.username == username, User.active == True).first()
-    if user is None:
+
+    user = db.query(User).filter(User.username == username).first()
+    if user is None or not user.active:
         raise credentials_exception
     return user
 
 
-def require_admin(current_user: User = Depends(get_current_user)):
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != "admin":
         raise HTTPException(
-            status_code=403,
-            detail="Acceso denegado: Se requieren privilegios de Administrador"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado: esta acción requiere permisos de Administrador / Dueño",
         )
     return current_user
 
 
-def require_pos_or_admin(current_user: User = Depends(get_current_user)):
+def require_pos_or_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role not in ("admin", "cajero"):
         raise HTTPException(
-            status_code=403,
-            detail="Acceso denegado: Tu perfil de Repartidor es solo de consulta en Envíos a Domicilio"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado: tu perfil de Repartidor no tiene acceso a este módulo",
         )
     return current_user
 
 
-def log_audit(db: Session, username: str, action: str, detail: str = ""):
-    db.add(AuditLog(username=username, action=action, detail=detail))
+def log_audit(db: Session, username: str, action: str, details: str = ""):
+    entry = AuditLog(username=username, action=action, details=details)
+    db.add(entry)
     db.commit()
 
 
+# ==============================================================================
+# DATOS SEMILLA INICIALES (REALISTAS PARA MÉXICO)
+# ==============================================================================
 def seed_initial_data():
     db = SessionLocal()
     try:
         if db.query(User).count() == 0:
-            db.add_all([
-                User(username="admin", full_name="Dueño / Administrador Yayis", role="admin", hashed_password=get_password_hash("yayis2026")),
-                User(username="caja1", full_name="Cajero Turno Matutino", role="cajero", hashed_password=get_password_hash("caja123")),
-                User(username="reparto1", full_name="Repartidor Moto 1", role="repartidor", hashed_password=get_password_hash("moto123")),
-            ])
+            users = [
+                User(username="admin", full_name="Administrador Yayis", role="admin", hashed_password=get_password_hash("yayis2026")),
+                User(username="caja1", full_name="Cajero Mostrador 1", role="cajero", hashed_password=get_password_hash("caja2026")),
+                User(username="reparto1", full_name="Carlos Repartidor", role="repartidor", hashed_password=get_password_hash("reparto2026")),
+            ]
+            db.add_all(users)
+            db.commit()
+
+        if db.query(Supplier).count() == 0:
+            suppliers = [
+                Supplier(name="Rastro TIF Municipal", contact="Ing. Roberto Méndez", phone="55-2341-8890", notes="Entrega canales res y cerdo martes y viernes"),
+                Supplier(name="Avícola del Bajío", contact="Lic. Fernanda Ruiz", phone="55-8765-1120", notes="Pollo fresco diario 6:30 AM"),
+                Supplier(name="Empacadora Suprema", contact="Carlos Peña", phone="55-9988-3344", notes="Embutidos, tocino y manteca"),
+            ]
+            db.add_all(suppliers)
             db.commit()
 
         if db.query(Product).count() == 0:
             products = [
-                Product(sku="RES-01", name="Diezmillo de Res sin Hueso", category="res", unit="kg", price=198.0, cost=148.0, stock=42.5, min_stock=10.0),
-                Product(sku="RES-02", name="Arrachera Marinada Premium", category="res", unit="kg", price=265.0, cost=195.0, stock=18.0, min_stock=8.0),
-                Product(sku="RES-03", name="Bistec Pulpa Negra", category="res", unit="kg", price=215.0, cost=160.0, stock=25.0, min_stock=8.0),
-                Product(sku="RES-04", name="Carne Molida Especial 90/10", category="res", unit="kg", price=168.0, cost=122.0, stock=30.0, min_stock=10.0),
-                Product(sku="RES-05", name="Costilla Cargada para Asar", category="res", unit="kg", price=175.0, cost=130.0, stock=14.0, min_stock=6.0),
-                Product(sku="RES-06", name="Chambarete con Hueso", category="res", unit="kg", price=138.0, cost=98.0, stock=20.0, min_stock=6.0),
-                Product(sku="PUE-01", name="Chuleta Ahumada de Puerco", category="puerco", unit="kg", price=135.0, cost=95.0, stock=28.0, min_stock=8.0),
-                Product(sku="PUE-02", name="Costilla Baby Back / St. Louis", category="puerco", unit="kg", price=162.0, cost=115.0, stock=19.5, min_stock=6.0),
-                Product(sku="PUE-03", name="Maciza / Pierna sin Hueso", category="puerco", unit="kg", price=124.0, cost=88.0, stock=35.0, min_stock=10.0),
-                Product(sku="PUE-04", name="Chicharrón Prensado / Carnudo", category="puerco", unit="kg", price=185.0, cost=135.0, stock=9.0, min_stock=4.0),
-                Product(sku="PUE-05", name="Manteca de Puerco Pura (1 L)", category="puerco", unit="pza", price=68.0, cost=45.0, stock=24.0, min_stock=6.0),
-                Product(sku="POL-01", name="Pechuga de Pollo sin Hueso", category="pollo", unit="kg", price=132.0, cost=94.0, stock=22.0, min_stock=8.0),
-                Product(sku="POL-02", name="Pierna y Muslo Fresco", category="pollo", unit="kg", price=68.0, cost=46.0, stock=40.0, min_stock=12.0),
-                Product(sku="POL-03", name="Alitas Naturales / Adobadas", category="pollo", unit="kg", price=98.0, cost=68.0, stock=16.0, min_stock=6.0),
-                Product(sku="POL-04", name="Pollo Entero Fresco", category="pollo", unit="kg", price=74.0, cost=52.0, stock=15.0, min_stock=5.0),
-                Product(sku="PRE-01", name="Pollo Asado Completo + Salsas", category="preparados", unit="pza", price=175.0, cost=98.0, stock=18.0, min_stock=5.0),
-                Product(sku="PRE-02", name="Medio Pollo Asado", category="preparados", unit="pza", price=95.0, cost=52.0, stock=12.0, min_stock=4.0),
-                Product(sku="PRE-03", name="Chorizo Casero Artesanal", category="preparados", unit="kg", price=138.0, cost=86.0, stock=15.5, min_stock=5.0),
-                Product(sku="PRE-04", name="Longaniza Especial Yayis", category="preparados", unit="kg", price=142.0, cost=90.0, stock=11.0, min_stock=4.0),
-                Product(sku="PRE-05", name="Carne al Pastor Preparada", category="preparados", unit="kg", price=154.0, cost=102.0, stock=14.0, min_stock=5.0),
-                Product(sku="INS-01", name="Bolsa Carbón Vegetal Mezquite 3kg", category="insumos", unit="pza", price=65.0, cost=42.0, stock=30.0, min_stock=8.0),
-                Product(sku="INS-02", name="Tortillas de Maíz Calientes (1kg)", category="insumos", unit="kg", price=24.0, cost=16.0, stock=25.0, min_stock=5.0),
-                Product(sku="INS-03", name="Salsa Roja / Verde Casera 500ml", category="insumos", unit="pza", price=35.0, cost=15.0, stock=20.0, min_stock=5.0),
-                Product(sku="INS-04", name="Refresco Familiar 2.5L", category="insumos", unit="pza", price=44.0, cost=32.0, stock=24.0, min_stock=6.0),
+                Product(sku="RES-001", name="Arrachera Marinada Premium", category="Res", unit="kg", price_retail=268.00, price_wholesale=245.00, cost=185.00, stock=28.5, min_stock=8.0, image_url="https://images.unsplash.com/photo-1603048297172-c92544798d5a?w=300&q=80"),
+                Product(sku="RES-002", name="Bistec de Res Suave (Pulpa)", category="Res", unit="kg", price_retail=215.00, price_wholesale=198.00, cost=155.00, stock=42.0, min_stock=10.0, image_url="https://images.unsplash.com/photo-1588168333986-5078d3ae3976?w=300&q=80"),
+                Product(sku="RES-003", name="Carne Molida Especial 90/10", category="Res", unit="kg", price_retail=189.00, price_wholesale=174.00, cost=135.00, stock=35.0, min_stock=10.0, image_url="https://images.unsplash.com/photo-1551028150-64b9f398f678?w=300&q=80"),
+                Product(sku="RES-004", name="Costilla Cargada para Asar", category="Res", unit="kg", price_retail=195.00, price_wholesale=180.00, cost=140.00, stock=19.0, min_stock=6.0, image_url="https://images.unsplash.com/photo-1544025162-d76694265947?w=300&q=80"),
+                Product(sku="RES-005", name="Diezmillo de Res sin Hueso", category="Res", unit="kg", price_retail=224.00, price_wholesale=206.00, cost=160.00, stock=24.0, min_stock=8.0, image_url="https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=300&q=80"),
+                Product(sku="RES-006", name="Chambarete con Hueso (Caldo)", category="Res", unit="kg", price_retail=148.00, price_wholesale=136.00, cost=102.00, stock=16.5, min_stock=5.0, image_url="https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?w=300&q=80"),
+                Product(sku="CER-001", name="Chuleta Ahumada de Cerdo", category="Cerdo", unit="kg", price_retail=146.00, price_wholesale=134.00, cost=98.00, stock=30.0, min_stock=8.0, image_url="https://images.unsplash.com/photo-1602470520998-f4a52199a3d6?w=300&q=80"),
+                Product(sku="CER-002", name="Costilla Baby Back Cerdo", category="Cerdo", unit="kg", price_retail=168.00, price_wholesale=154.00, cost=115.00, stock=18.0, min_stock=6.0, image_url="https://images.unsplash.com/photo-1544025162-d76694265947?w=300&q=80"),
+                Product(sku="CER-003", name="Maciza de Cerdo Fresca", category="Cerdo", unit="kg", price_retail=134.00, price_wholesale=122.00, cost=90.00, stock=40.0, min_stock=12.0, image_url="https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=300&q=80"),
+                Product(sku="CER-004", name="Bistec de Cerdo / Lomo", category="Cerdo", unit="kg", price_retail=142.00, price_wholesale=130.00, cost=95.00, stock=25.0, min_stock=8.0, image_url="https://images.unsplash.com/photo-1602470520998-f4a52199a3d6?w=300&q=80"),
+                Product(sku="POL-001", name="Pechuga de Pollo sin Hueso", category="Pollo", unit="kg", price_retail=138.00, price_wholesale=126.00, cost=92.00, stock=32.0, min_stock=10.0, image_url="https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=300&q=80"),
+                Product(sku="POL-002", name="Muslo y Pierna de Pollo", category="Pollo", unit="kg", price_retail=74.00, price_wholesale=66.00, cost=48.00, stock=45.0, min_stock=12.0, image_url="https://images.unsplash.com/photo-1587593810167-a84920ea0781?w=300&q=80"),
+                Product(sku="POL-003", name="Alitas Adobadas Listas Asar", category="Pollo", unit="kg", price_retail=118.00, price_wholesale=108.00, cost=78.00, stock=14.0, min_stock=5.0, image_url="https://images.unsplash.com/photo-1567620832903-9fc6debc209f?w=300&q=80"),
+                Product(sku="PRO-001", name="Chorizo Ranchero Casero Yayis", category="Procesados", unit="kg", price_retail=156.00, price_wholesale=142.00, cost=95.00, stock=22.0, min_stock=6.0, image_url="https://images.unsplash.com/photo-1585325701165-351af916e581?w=300&q=80"),
+                Product(sku="PRO-002", name="Longaniza Roja Tradicional", category="Procesados", unit="kg", price_retail=148.00, price_wholesale=135.00, cost=90.00, stock=18.0, min_stock=6.0, image_url="https://images.unsplash.com/photo-1585325701165-351af916e581?w=300&q=80"),
+                Product(sku="PRO-003", name="Carne al Pastor Preparada", category="Procesados", unit="kg", price_retail=162.00, price_wholesale=148.00, cost=105.00, stock=15.0, min_stock=5.0, image_url="https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?w=300&q=80"),
+                Product(sku="PRO-004", name="Chicharrón Prensado", category="Procesados", unit="kg", price_retail=175.00, price_wholesale=160.00, cost=118.00, stock=9.5, min_stock=3.0, image_url="https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=300&q=80"),
+                Product(sku="ABA-001", name="Manteca de Cerdo Pura (1 Lt)", category="Abarrotes", unit="pza", price_retail=68.00, price_wholesale=60.00, cost=42.00, stock=25.0, min_stock=6.0, image_url="https://images.unsplash.com/photo-1589927986089-35812388d1f4?w=300&q=80"),
+                Product(sku="ABA-002", name="Carbón Vegetal Mezquite 3kg", category="Abarrotes", unit="pza", price_retail=65.00, price_wholesale=56.00, cost=38.00, stock=30.0, min_stock=8.0, image_url="https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?w=300&q=80"),
+                Product(sku="ABA-003", name="Salsa Macha Artesanal Frasco", category="Abarrotes", unit="pza", price_retail=55.00, price_wholesale=48.00, cost=30.00, stock=16.0, min_stock=4.0, image_url="https://images.unsplash.com/photo-1589927986089-35812388d1f4?w=300&q=80"),
             ]
             db.add_all(products)
             db.commit()
 
         if db.query(Client).count() == 0:
-            db.add_all([
-                Client(name="Doña Rosa Martínez", alias="Doña Rosita de la esquina", phone="5512345678", address="Calle Hidalgo #42, Centro", birthday="1978-05-14", debt=320.0, notes="Le gusta el bistec delgado"),
-                Client(name="Taquería El Paisa (Don Beto)", alias="El Paisa Tacos", phone="5598765432", address="Av. Juárez #118", birthday="1985-11-22", debt=1450.0, notes="Compra suadero y chorizo todos los viernes"),
-                Client(name="Familia Gómez Hernández", alias="Los Gómez portón azul", phone="5544332211", address="Privada del Roble #9, Col. Jardines", birthday="1990-08-03", debt=0.0, notes="Piden pollo asado los domingos"),
-            ])
+            today_md = datetime.now().strftime("%m-%d")
+            clients = [
+                Client(name="Taquería El Fogón (Don Beto)", alias="Don Beto", phone="55-4321-7788", address="Av. Hidalgo #142, Col. Centro", birthday="1980-05-14", credit_limit=5000.0, debt=1240.0, points=320, notes="Cliente mayoreo, compra diario 8 AM"),
+                Client(name="Sra. Guadalupe Martínez", alias="Doña Lupita", phone="55-8899-2211", address="Calle Morelos #58, Col. Juárez", birthday=f"1975-{today_md}", credit_limit=1500.0, debt=0.0, points=185, notes="Prefiere cortes sin grasa"),
+                Client(name="Restaurante La Hacienda", alias="La Hacienda", phone="55-7654-3210", address="Blvd. Reforma #890", birthday="1988-11-02", credit_limit=8000.0, debt=2650.0, points=540, notes="Pago los viernes por transferencia"),
+                Client(name="Familia Hernández", alias="Los Hernández", phone="55-1122-3344", address="Privada Roble #12, Fracc. Las Palmas", birthday="1992-08-22", credit_limit=1000.0, debt=310.0, points=95, notes="Pide envío a domicilio los sábados"),
+            ]
+            db.add_all(clients)
             db.commit()
 
-        if db.query(Supplier).count() == 0:
-            today = datetime.now()
-            db.add_all([
-                Supplier(name="Rastro y Frigorífico del Norte", phone="5510203040", concept="Canal de Res y Diezmillo", amount=8450.0, due_date=(today + timedelta(days=1)).strftime("%Y-%m-%d"), paid=False),
-                Supplier(name="Avícola San Juan", phone="5520304050", concept="Cajas de Pollo Entero y Pechuga", amount=4200.0, due_date=(today + timedelta(days=4)).strftime("%Y-%m-%d"), paid=False),
-                Supplier(name="Porcícola El Bajío", phone="5530405060", concept="Pierna, Costilla y Manteca", amount=5600.0, due_date=(today + timedelta(days=10)).strftime("%Y-%m-%d"), paid=False),
-                Supplier(name="CFE / Servicio Eléctrico Cuartos Fríos", phone="071", concept="Recibo Bimestral Refrigeración", amount=3890.0, due_date=(today + timedelta(days=14)).strftime("%Y-%m-%d"), paid=False),
-            ])
+        if db.query(Delivery).count() == 0:
+            d1 = Delivery(
+                folio="ENV-1001",
+                sale_folio="YAY-DEMO-01",
+                client_name="Sra. Guadalupe Martínez",
+                phone="55-8899-2211",
+                address="Calle Morelos #58, Col. Juárez",
+                reference="Portón blanco frente a la tienda de abarrotes",
+                items_summary="1.5 kg Bistec de Res, 1 kg Pechuga sin Hueso",
+                total=460.50,
+                payment_status="Cobrar al entregar",
+                driver_name="Carlos Repartidor",
+                status="Pendiente",
+            )
+            db.add(d1)
             db.commit()
     finally:
         db.close()
@@ -492,47 +539,37 @@ def seed_initial_data():
 
 seed_initial_data()
 
-
 # ==============================================================================
-# 5. INICIALIZACIÓN DE FASTAPI Y ARCHIVOS ESTÁTICOS
+# APLICACIÓN FASTAPI Y ENDPOINTS REST
 # ==============================================================================
-app = FastAPI(title="Carnicería Yayis POS & ERP", version="2.4.0")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app = FastAPI(title="Carnicería Yayis - ERP & POS", version="3.1.0")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/")
 def serve_frontend():
-    return FileResponse("static/index.html")
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
 
 
-# ==============================================================================
-# 6. ENDPOINTS DE AUTENTICACIÓN Y GESTIÓN DE USUARIOS
-# ==============================================================================
+# --- AUTENTICACIÓN Y USUARIOS ---
 @app.post("/api/auth/login")
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.username == form_data.username, User.active == True).first()
+    user = db.query(User).filter(User.username == form_data.username).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos")
-    access_token = create_access_token(data={"sub": user.username, "role": user.role})
-    log_audit(db, user.username, "INICIO_SESION", f"Rol: {user.role}")
+    if not user.active:
+        raise HTTPException(status_code=403, detail="Este usuario está desactivado")
+    token = create_access_token(data={"sub": user.username, "role": user.role})
+    log_audit(db, user.username, "LOGIN", f"Inicio de sesión exitoso ({user.role})")
     return {
-        "access_token": access_token,
+        "access_token": token,
         "token_type": "bearer",
         "user": {
             "id": user.id,
             "username": user.username,
             "full_name": user.full_name,
             "role": user.role,
-        }
+        },
     }
 
 
@@ -563,179 +600,188 @@ def list_users(current_user: User = Depends(require_admin), db: Session = Depend
 
 @app.post("/api/users")
 def create_user(payload: UserCreateSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    uname = payload.username.strip().lower()
-    if not uname or len(payload.password) < 4:
-        raise HTTPException(status_code=400, detail="Usuario inválido o contraseña muy corta (mínimo 4 caracteres)")
-    if db.query(User).filter(User.username == uname).first():
-        raise HTTPException(status_code=400, detail="Ese nombre de usuario ya existe")
+    if db.query(User).filter(User.username == payload.username.strip()).first():
+        raise HTTPException(status_code=400, detail="El nombre de usuario ya existe")
     if payload.role not in ("admin", "cajero", "repartidor"):
-        raise HTTPException(status_code=400, detail="Rol no válido")
-    user = User(
-        username=uname,
+        raise HTTPException(status_code=400, detail="Rol inválido")
+    new_u = User(
+        username=payload.username.strip(),
         full_name=payload.full_name.strip(),
         role=payload.role,
         hashed_password=get_password_hash(payload.password),
         active=True,
     )
-    db.add(user)
+    db.add(new_u)
     db.commit()
-    db.refresh(user)
-    log_audit(db, current_user.username, "CREAR_USUARIO", f"Usuario: {user.username} ({user.role})")
-    return {"id": user.id, "username": user.username, "full_name": user.full_name, "role": user.role, "active": user.active}
+    db.refresh(new_u)
+    log_audit(db, current_user.username, "CREAR_USUARIO", f"Usuario {new_u.username} ({new_u.role})")
+    return {"id": new_u.id, "username": new_u.username, "full_name": new_u.full_name, "role": new_u.role, "active": new_u.active}
 
 
 @app.put("/api/users/{user_id}")
 def update_user(user_id: int, payload: UserUpdateSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    if user.username == "admin" and not payload.active:
-        raise HTTPException(status_code=400, detail="No puedes desactivar al administrador principal")
-    user.full_name = payload.full_name.strip()
-    if payload.role in ("admin", "cajero", "repartidor"):
-        user.role = payload.role
-    user.active = payload.active
-    if payload.password and len(payload.password.strip()) >= 4:
-        user.hashed_password = get_password_hash(payload.password.strip())
+    if payload.role not in ("admin", "cajero", "repartidor"):
+        raise HTTPException(status_code=400, detail="Rol inválido")
+    u.full_name = payload.full_name.strip()
+    u.role = payload.role
+    u.active = payload.active
+    if payload.password and payload.password.strip():
+        u.hashed_password = get_password_hash(payload.password.strip())
     db.commit()
-    log_audit(db, current_user.username, "EDITAR_USUARIO", f"Usuario: {user.username} ({user.role}, activo={user.active})")
-    return {"ok": True}
+    log_audit(db, current_user.username, "EDITAR_USUARIO", f"Actualizó usuario {u.username} -> rol {u.role}, activo={u.active}")
+    return {"id": u.id, "username": u.username, "full_name": u.full_name, "role": u.role, "active": u.active}
 
 
-# ==============================================================================
-# 7. ENDPOINTS DE PRODUCTOS E INVENTARIO + SUBIDA DE FOTOS PERSISTENTES
-# ==============================================================================
+# --- SUBIDA DE IMÁGENES PARA PRODUCTOS (PERSISTENTE EN BASE DE DATOS) ---
+@app.post("/api/upload-image")
+async def upload_product_image(file: UploadFile = File(...), current_user: User = Depends(require_admin)):
+    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/jpg"}
+    if file.content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="Solo se permiten imágenes JPG, PNG o WEBP")
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="La imagen no debe superar los 5 MB")
+
+    encoded = base64.b64encode(content).decode("utf-8")
+    data_uri = f"data:{file.content_type};base64,{encoded}"
+    return {"image_url": data_uri}
+
+
+# --- PRODUCTOS E INVENTARIO ---
 @app.get("/api/products")
 def list_products(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return db.query(Product).filter(Product.active == True).order_by(Product.category, Product.name).all()
 
 
 @app.post("/api/products")
-def create_product(payload: ProductCreate, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    existing = db.query(Product).filter(Product.sku == payload.sku.strip().upper()).first()
+def create_product(payload: ProductSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    existing = db.query(Product).filter(Product.sku == payload.sku.strip()).first()
     if existing:
-        raise HTTPException(status_code=400, detail="Ya existe un producto con ese SKU")
-    prod = Product(
-        sku=payload.sku.strip().upper(),
-        name=payload.name.strip(),
-        category=payload.category,
-        unit=payload.unit,
-        price=payload.price,
-        cost=payload.cost,
-        stock=payload.stock,
-        min_stock=payload.min_stock,
-        image_url=payload.image_url or "",
-    )
+        if not existing.active:
+            for k, v in payload.model_dump().items():
+                setattr(existing, k, v)
+            existing.active = True
+            db.commit()
+            db.refresh(existing)
+            return existing
+        raise HTTPException(status_code=400, detail="Ya existe un producto con ese código SKU")
+    prod = Product(**payload.model_dump())
     db.add(prod)
     db.commit()
     db.refresh(prod)
-    log_audit(db, current_user.username, "CREAR_PRODUCTO", f"{prod.sku} - {prod.name} (${prod.price})")
+    log_audit(db, current_user.username, "CREAR_PRODUCTO", f"{prod.sku} - {prod.name} (${prod.price_retail})")
     return prod
 
 
 @app.put("/api/products/{product_id}")
-def update_product(product_id: int, payload: ProductUpdate, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def update_product(product_id: int, payload: ProductSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     prod = db.query(Product).filter(Product.id == product_id).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
-    data = payload.model_dump(exclude_unset=True)
-    for key, value in data.items():
-        setattr(prod, key, value)
+    for k, v in payload.model_dump().items():
+        setattr(prod, k, v)
     db.commit()
     db.refresh(prod)
     log_audit(db, current_user.username, "EDITAR_PRODUCTO", f"{prod.sku} - {prod.name}")
     return prod
 
 
-@app.post("/api/products/upload-image")
-async def upload_product_image(file: UploadFile = File(...), current_user: User = Depends(require_admin)):
-    content = await file.read()
-    if len(content) > 6 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="La imagen es demasiado pesada (máximo 6 MB)")
-    mime = file.content_type or "image/jpeg"
-    b64 = base64.b64encode(content).decode("utf-8")
-    data_uri = f"data:{mime};base64,{b64}"
-    return {"image_url": data_uri}
+@app.delete("/api/products/{product_id}")
+def delete_product(product_id: int, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    prod = db.query(Product).filter(Product.id == product_id).first()
+    if not prod:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    prod.active = False
+    db.commit()
+    log_audit(db, current_user.username, "ELIMINAR_PRODUCTO", f"{prod.sku} - {prod.name}")
+    return {"ok": True}
+
+
+@app.post("/api/products/{product_id}/adjust-stock")
+def adjust_stock(product_id: int, payload: StockAdjustSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    prod = db.query(Product).filter(Product.id == product_id).first()
+    if not prod:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    prod.stock = round(max(0.0, prod.stock + payload.delta), 3)
+    db.commit()
+    db.refresh(prod)
+    log_audit(db, current_user.username, "AJUSTE_INVENTARIO", f"{prod.name}: {payload.delta:+.3f} {prod.unit} ({payload.reason})")
+    return prod
+
+
+# --- MERMAS Y PROVEEDORES ---
+@app.get("/api/mermas")
+def list_mermas(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return db.query(Merma).order_by(Merma.created_at.desc()).limit(100).all()
 
 
 @app.post("/api/mermas")
-def create_merma(payload: MermaCreate, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def register_merma(payload: MermaCreateSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     prod = db.query(Product).filter(Product.id == payload.product_id).first()
     if not prod:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
-    prod.stock = max(0.0, round(prod.stock - payload.quantity, 3))
+    if payload.qty <= 0:
+        raise HTTPException(status_code=400, detail="La cantidad de merma debe ser mayor a 0")
+    prod.stock = round(max(0.0, prod.stock - payload.qty), 3)
+    loss = round(payload.qty * prod.cost, 2)
     merma = Merma(
         product_id=prod.id,
         product_name=prod.name,
-        quantity=payload.quantity,
+        qty=round(payload.qty, 3),
         reason=payload.reason,
+        cost_loss=loss,
+        user_name=current_user.full_name,
     )
     db.add(merma)
     db.commit()
-    log_audit(db, current_user.username, "REGISTRO_MERMA", f"{prod.name}: -{payload.quantity} {prod.unit} ({payload.reason})")
-    return {"ok": True, "new_stock": prod.stock}
+    db.refresh(merma)
+    log_audit(db, current_user.username, "REGISTRAR_MERMA", f"{prod.name}: -{payload.qty} {prod.unit} ({payload.reason})")
+    return merma
 
 
-@app.get("/api/mermas")
-def list_mermas(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Merma).order_by(Merma.created_at.desc()).limit(50).all()
+@app.get("/api/suppliers")
+def list_suppliers(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return db.query(Supplier).order_by(Supplier.id.desc()).all()
 
 
-# ==============================================================================
-# 8. ENDPOINTS DE CLIENTES Y FIADOS
-# ==============================================================================
+@app.post("/api/suppliers")
+def create_supplier(payload: SupplierCreateSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    sup = Supplier(**payload.model_dump())
+    db.add(sup)
+    db.commit()
+    db.refresh(sup)
+    return sup
+
+
+# --- CLIENTES, LEALTAD Y FIADOS ---
 @app.get("/api/clients")
 def list_clients(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return db.query(Client).order_by(Client.name).all()
 
 
 @app.post("/api/clients")
-def create_client(payload: ClientCreate, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
-    client = Client(
-        name=payload.name.strip(),
-        alias=(payload.alias or "").strip(),
-        phone=payload.phone.strip(),
-        address=(payload.address or "").strip(),
-        birthday=payload.birthday or "",
-        debt=payload.debt,
-        notes=payload.notes or "",
-    )
+def create_client(payload: ClientSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    client = Client(**payload.model_dump())
     db.add(client)
     db.commit()
     db.refresh(client)
-    log_audit(db, current_user.username, "NUEVO_CLIENTE", f"{client.name} ({client.phone})")
+    log_audit(db, current_user.username, "CREAR_CLIENTE", f"{client.name} (Alias: {client.alias})")
     return client
 
 
 @app.put("/api/clients/{client_id}")
-def update_client(client_id: int, payload: ClientCreate, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+def update_client(client_id: int, payload: ClientSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
     client = db.query(Client).filter(Client.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
-    client.name = payload.name.strip()
-    client.alias = (payload.alias or "").strip()
-    client.phone = payload.phone.strip()
-    client.address = (payload.address or "").strip()
-    client.birthday = payload.birthday or ""
-    client.debt = payload.debt
-    client.notes = payload.notes or ""
+    for k, v in payload.model_dump().items():
+        setattr(client, k, v)
     db.commit()
     db.refresh(client)
     return client
-
-
-@app.post("/api/clients/{client_id}/pay-debt")
-def pay_client_debt(client_id: int, payload: DebtPayment, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
-    client = db.query(Client).filter(Client.id == client_id).first()
-    if not client:
-        raise HTTPException(status_code=404, detail="Cliente no encontrado")
-    if payload.amount <= 0:
-        raise HTTPException(status_code=400, detail="El abono debe ser mayor a $0")
-    paid_val = min(client.debt, payload.amount)
-    client.debt = round(max(0.0, client.debt - paid_val), 2)
-    db.commit()
-    log_audit(db, current_user.username, "ABONO_FIADO", f"{client.name} abonó ${paid_val:.2f} | Saldo: ${client.debt:.2f}")
-    return {"ok": True, "paid": paid_val, "remaining_debt": client.debt}
 
 
 @app.delete("/api/clients/{client_id}")
@@ -744,7 +790,10 @@ def delete_client(client_id: int, current_user: User = Depends(require_admin), d
     if not client:
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
     if (client.debt or 0) > 0:
-        raise HTTPException(status_code=400, detail=f"No se puede eliminar a {client.name} porque tiene un saldo fiado pendiente de ${client.debt:.2f}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"No se puede eliminar al cliente porque tiene un saldo fiado pendiente de ${client.debt:.2f}"
+        )
     client_name = client.name
     db.delete(client)
     db.commit()
@@ -752,338 +801,324 @@ def delete_client(client_id: int, current_user: User = Depends(require_admin), d
     return {"ok": True}
 
 
-# ==============================================================================
-# 9. ENDPOINTS DE PROVEEDORES Y SEMÁFORO DE VENCIMIENTOS
-# ==============================================================================
-@app.get("/api/suppliers")
-def list_suppliers(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Supplier).order_by(Supplier.paid.asc(), Supplier.due_date.asc()).all()
-
-
-@app.post("/api/suppliers")
-def create_supplier(payload: SupplierCreate, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    sup = Supplier(
-        name=payload.name.strip(),
-        phone=(payload.phone or "").strip(),
-        concept=payload.concept.strip(),
-        amount=payload.amount,
-        due_date=payload.due_date,
-        paid=False,
-    )
-    db.add(sup)
+@app.post("/api/clients/{client_id}/pay-debt")
+def pay_client_debt(client_id: int, payload: DebtPaymentSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    client = db.query(Client).filter(Client.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    if payload.amount <= 0:
+        raise HTTPException(status_code=400, detail="El abono debe ser mayor a 0")
+    client.debt = round(max(0.0, client.debt - payload.amount), 2)
     db.commit()
-    db.refresh(sup)
-    log_audit(db, current_user.username, "NUEVO_PROVEEDOR_CXP", f"{sup.name} - ${sup.amount:.2f} (Vence {sup.due_date})")
-    return sup
+    db.refresh(client)
+    log_audit(db, current_user.username, "ABONO_FIADO", f"Cliente {client.name} abonó ${payload.amount:.2f} ({payload.payment_method}). Saldo restante: ${client.debt:.2f}")
+    return client
 
 
-@app.put("/api/suppliers/{supplier_id}")
-def update_supplier(supplier_id: int, payload: SupplierUpdate, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    sup = db.query(Supplier).filter(Supplier.id == supplier_id).first()
-    if not sup:
-        raise HTTPException(status_code=404, detail="Cuenta no encontrada")
-    sup.name = payload.name.strip()
-    sup.phone = (payload.phone or "").strip()
-    sup.concept = payload.concept.strip()
-    sup.amount = payload.amount
-    sup.due_date = payload.due_date
-    db.commit()
-    db.refresh(sup)
-    log_audit(db, current_user.username, "EDITAR_PROVEEDOR_CXP", f"{sup.name} - ${sup.amount:.2f} (Vence {sup.due_date})")
-    return sup
-
-
-@app.delete("/api/suppliers/{supplier_id}")
-def delete_supplier(supplier_id: int, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    sup = db.query(Supplier).filter(Supplier.id == supplier_id).first()
-    if not sup:
-        raise HTTPException(status_code=404, detail="Cuenta no encontrada")
-    name_copy = sup.name
-    db.delete(sup)
-    db.commit()
-    log_audit(db, current_user.username, "ELIMINAR_PROVEEDOR_CXP", f"Eliminado: {name_copy}")
-    return {"ok": True}
-
-
-@app.post("/api/suppliers/{supplier_id}/pay")
-def pay_supplier(supplier_id: int, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    sup = db.query(Supplier).filter(Supplier.id == supplier_id).first()
-    if not sup:
-        raise HTTPException(status_code=404, detail="Cuenta no encontrada")
-    if sup.paid:
-        raise HTTPException(status_code=400, detail="Esta cuenta ya fue liquidada")
-    sup.paid = True
-    sup.paid_at = datetime.now()
-    db.add(Expense(
-        concept=f"Pago Proveedor/Servicio: {sup.name} ({sup.concept})",
-        category="Proveedores / Servicios",
-        amount=sup.amount,
-    ))
-    db.commit()
-    log_audit(db, current_user.username, "PAGO_PROVEEDOR", f"{sup.name} - ${sup.amount:.2f}")
-    return {"ok": True}
-
-
-# ==============================================================================
-# 10. ENDPOINTS DE VENTAS POS (DESCUENTO STOCK + FIADOS + ENVÍOS + CANCELACIÓN)
-# ==============================================================================
+# --- PUNTO DE VENTA (VENTAS Y FACTURACIÓN) ---
 @app.post("/api/sales")
-def create_sale(payload: SaleCreate, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
     if not payload.items:
-        raise HTTPException(status_code=400, detail="El carrito está vacío")
-
-    total = 0.0
-    items_serialized = []
-    for item in payload.items:
-        line_total = round(item.price * item.qty, 2)
-        total += line_total
-        items_serialized.append(item.model_dump())
-
-        prod = db.query(Product).filter(Product.id == item.product_id).first()
-        if prod:
-            prod.stock = round(max(0.0, prod.stock - item.qty), 3)
-
-    total = round(total, 2)
-
-    if payload.payment_method == "credito":
-        if not payload.client_id:
-            raise HTTPException(status_code=400, detail="Para venta Fiada debes seleccionar un cliente registrado")
-        client = db.query(Client).filter(Client.id == payload.client_id).first()
-        if not client:
-            raise HTTPException(status_code=404, detail="Cliente no encontrado")
-        client.debt = round(client.debt + total, 2)
+        raise HTTPException(status_code=400, detail="El ticket no tiene productos")
 
     folio = f"YAY-{datetime.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
-    change_given = 0.0
-    if payload.payment_method == "efectivo":
-        received = payload.amount_received if payload.amount_received > 0 else total
-        change_given = round(max(0.0, received - total), 2)
-    else:
-        received = total
+    subtotal = 0.0
+    sale_items_objs = []
+    summary_parts = []
+
+    for item in payload.items:
+        prod = db.query(Product).filter(Product.id == item.product_id).first()
+        if not prod:
+            raise HTTPException(status_code=404, detail=f"Producto ID {item.product_id} no encontrado")
+        if prod.stock <= 0:
+            raise HTTPException(status_code=400, detail=f"Producto agotado sin existencias: {prod.name}")
+        if item.qty > prod.stock:
+            raise HTTPException(status_code=400, detail=f"Stock insuficiente para {prod.name} (disponible: {prod.stock:.3f} {prod.unit})")
+        line_sub = round(item.qty * item.unit_price, 2)
+        subtotal = round(subtotal + line_sub, 2)
+        prod.stock = round(max(0.0, prod.stock - item.qty), 3)
+
+        sale_items_objs.append(
+            SaleItem(
+                product_id=prod.id,
+                product_name=prod.name,
+                unit=prod.unit,
+                qty=round(item.qty, 3),
+                unit_price=round(item.unit_price, 2),
+                subtotal=line_sub,
+            )
+        )
+        summary_parts.append(f"{item.qty:g} {prod.unit} {prod.name}")
+
+    total = round(max(0.0, subtotal - payload.discount), 2)
+    change_given = round(max(0.0, payload.amount_received - total), 2) if payload.payment_method == "efectivo" else 0.0
+
+    # Actualizar cliente (crédito fiado y puntos de lealtad)
+    client_obj = None
+    if payload.client_id:
+        client_obj = db.query(Client).filter(Client.id == payload.client_id).first()
+        if client_obj:
+            if payload.payment_method == "credito":
+                new_debt = round(client_obj.debt + total, 2)
+                if client_obj.credit_limit > 0 and new_debt > client_obj.credit_limit:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Límite de crédito excedido para {client_obj.name} (Límite: ${client_obj.credit_limit:.2f}, Saldo actual: ${client_obj.debt:.2f})"
+                    )
+                client_obj.debt = new_debt
+            earned_pts = int(total // 20)
+            client_obj.points = (client_obj.points or 0) + earned_pts
 
     sale = Sale(
         folio=folio,
-        client_id=payload.client_id,
-        client_name=payload.client_name,
+        client_id=client_obj.id if client_obj else None,
+        client_name=client_obj.name if client_obj else (payload.client_name or "Mostrador / Público General"),
         payment_method=payload.payment_method,
-        subtotal=total,
+        price_tier=payload.price_tier,
+        subtotal=subtotal,
+        discount=round(payload.discount, 2),
         total=total,
-        amount_received=received,
+        amount_received=round(payload.amount_received, 2),
         change_given=change_given,
-        items_json=json.dumps(items_serialized, ensure_ascii=False),
+        is_delivery=payload.is_delivery,
         cashier_name=current_user.full_name,
         status="completada",
+        items=sale_items_objs,
     )
     db.add(sale)
 
-    delivery_obj = None
-    if payload.create_delivery:
-        code = f"ENV-{uuid.uuid4().hex[:4].upper()}"
-        summary = ", ".join([f"{i.qty}{i.unit} {i.name}" for i in payload.items])
-        pay_stat = "Pagado" if payload.payment_method in ("efectivo", "transferencia") else "Cobrar al entregar"
-        delivery_obj = Delivery(
-            code=code,
+    delivery_created = None
+    if payload.is_delivery and payload.delivery_info:
+        d_folio = f"ENV-{uuid.uuid4().hex[:4].upper()}"
+        delivery_created = Delivery(
+            folio=d_folio,
             sale_folio=folio,
-            client_name=payload.client_name,
-            phone=payload.delivery_phone or "Sin teléfono",
-            address=payload.delivery_address or "Domicilio registrado",
-            reference=payload.delivery_reference or "",
-            driver=payload.delivery_driver or "Moto 1",
-            payment_status=pay_stat,
+            client_name=sale.client_name,
+            phone=payload.delivery_info.phone or (client_obj.phone if client_obj else ""),
+            address=payload.delivery_info.address,
+            reference=payload.delivery_info.reference or "",
+            items_summary=", ".join(summary_parts),
             total=total,
-            items_summary=summary,
+            payment_status=payload.delivery_info.payment_status or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
+            driver_name=payload.delivery_info.driver_name or "Por asignar",
             status="Pendiente",
         )
-        db.add(delivery_obj)
+        db.add(delivery_created)
 
     db.commit()
     db.refresh(sale)
-    if delivery_obj:
-        db.refresh(delivery_obj)
-
-    log_audit(db, current_user.username, "VENTA_POS", f"Folio {folio} | ${total:.2f} ({payload.payment_method})")
+    log_audit(db, current_user.username, "VENTA", f"Folio {sale.folio} | Total ${sale.total:.2f} | {sale.payment_method}")
 
     return {
         "id": sale.id,
         "folio": sale.folio,
         "client_name": sale.client_name,
         "payment_method": sale.payment_method,
+        "price_tier": sale.price_tier,
+        "subtotal": sale.subtotal,
+        "discount": sale.discount,
         "total": sale.total,
         "amount_received": sale.amount_received,
         "change_given": sale.change_given,
-        "items": items_serialized,
         "cashier_name": sale.cashier_name,
         "status": sale.status,
         "created_at": sale.created_at.isoformat(),
-        "delivery_code": delivery_obj.code if delivery_obj else None,
+        "items": [
+            {
+                "product_name": i.product_name,
+                "unit": i.unit,
+                "qty": i.qty,
+                "unit_price": i.unit_price,
+                "subtotal": i.subtotal,
+            }
+            for i in sale.items
+        ],
     }
-
-
-@app.get("/api/sales/today")
-def list_today_sales(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    today_str = datetime.now().strftime("%Y-%m-%d")
-    sales = db.query(Sale).order_by(Sale.created_at.desc()).limit(150).all()
-    result = []
-    for s in sales:
-        if s.created_at and s.created_at.strftime("%Y-%m-%d") == today_str:
-            result.append({
-                "id": s.id,
-                "folio": s.folio,
-                "client_name": s.client_name,
-                "payment_method": s.payment_method,
-                "total": s.total,
-                "amount_received": s.amount_received,
-                "change_given": s.change_given,
-                "items": json.loads(s.items_json or "[]"),
-                "cashier_name": s.cashier_name,
-                "status": s.status or "completada",
-                "cancel_reason": s.cancel_reason or "",
-                "cancelled_by": s.cancelled_by or "",
-                "created_at": s.created_at.isoformat(),
-            })
-    return result
 
 
 @app.post("/api/sales/{sale_id}/cancel")
 def cancel_sale(sale_id: int, payload: SaleCancelSchema, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     sale = db.query(Sale).filter(Sale.id == sale_id).first()
     if not sale:
-        raise HTTPException(status_code=404, detail="Recibo no encontrado")
+        raise HTTPException(status_code=404, detail="Recibo / Ticket no encontrado")
     if (sale.status or "completada") == "cancelada":
         raise HTTPException(status_code=400, detail="Este recibo ya fue cancelado previamente")
 
-    # 1. Devolver stock al inventario
-    items = json.loads(sale.items_json or "[]")
-    for item in items:
-        pid = item.get("product_id")
-        qty = float(item.get("qty") or 0)
-        if pid and qty > 0:
-            prod = db.query(Product).filter(Product.id == pid).first()
-            if prod:
-                prod.stock = round(prod.stock + qty, 3)
+    # 1. Devolver existencias de cada producto al inventario
+    for item in sale.items:
+        prod = db.query(Product).filter(Product.id == item.product_id).first()
+        if prod:
+            prod.stock = round(prod.stock + item.qty, 3)
 
-    # 2. Si fue venta fiada (crédito), descontar la deuda al cliente
+    # 2. Si fue nota fiada (crédito), descontar la deuda al cliente
     if sale.payment_method == "credito" and sale.client_id:
-        client = db.query(Client).filter(Client.id == sale.client_id).first()
-        if client:
-            client.debt = round(max(0.0, client.debt - sale.total), 2)
+        client_obj = db.query(Client).filter(Client.id == sale.client_id).first()
+        if client_obj:
+            client_obj.debt = round(max(0.0, client_obj.debt - sale.total), 2)
+            earned_pts = int(sale.total // 20)
+            client_obj.points = max(0, (client_obj.points or 0) - earned_pts)
 
-    # 3. Marcar ticket como cancelado
-    reason_txt = (payload.reason or "Error de captura").strip()
+    # 3. Marcar recibo como cancelado
     sale.status = "cancelada"
-    sale.cancel_reason = reason_txt
+    sale.cancel_reason = (payload.reason or "Cancelado por error en captura").strip()
     sale.cancelled_by = current_user.full_name
     sale.cancelled_at = datetime.now()
 
     db.commit()
-    log_audit(db, current_user.username, "CANCELAR_RECIBO", f"Folio {sale.folio} (-${sale.total:.2f}) | Motivo: {reason_txt}")
-    return {"ok": True, "folio": sale.folio}
+    db.refresh(sale)
+    log_audit(
+        db,
+        current_user.username,
+        "CANCELAR_RECIBO",
+        f"Folio {sale.folio} (${sale.total:.2f}) cancelado por {current_user.full_name}. Motivo: {sale.cancel_reason}",
+    )
+    return {
+        "ok": True,
+        "id": sale.id,
+        "folio": sale.folio,
+        "status": sale.status,
+        "cancel_reason": sale.cancel_reason,
+        "cancelled_by": sale.cancelled_by,
+        "cancelled_at": sale.cancelled_at.isoformat(),
+    }
 
 
-# ==============================================================================
-# 11. ENDPOINTS DE ENVÍOS A DOMICILIO Y LOGÍSTICA
-# ==============================================================================
+@app.get("/api/sales")
+def list_sales(
+    date_str: Optional[str] = None,
+    limit: int = 50,
+    current_user: User = Depends(require_pos_or_admin),
+    db: Session = Depends(get_db)
+):
+    q = db.query(Sale)
+    if date_str:
+        try:
+            d = datetime.strptime(date_str, "%Y-%m-%d")
+            start = datetime.combine(d.date(), datetime.min.time())
+            end = datetime.combine(d.date(), datetime.max.time())
+            q = q.filter(Sale.created_at >= start, Sale.created_at <= end)
+        except ValueError:
+            pass
+    sales = q.order_by(Sale.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": s.id,
+            "folio": s.folio,
+            "client_name": s.client_name,
+            "payment_method": s.payment_method,
+            "price_tier": s.price_tier,
+            "subtotal": s.subtotal,
+            "discount": s.discount,
+            "total": s.total,
+            "amount_received": s.amount_received,
+            "change_given": s.change_given,
+            "cashier_name": s.cashier_name,
+            "status": s.status or "completada",
+            "cancel_reason": s.cancel_reason or "",
+            "cancelled_by": s.cancelled_by or "",
+            "created_at": s.created_at.isoformat(),
+            "items": [
+                {
+                    "product_name": i.product_name,
+                    "unit": i.unit,
+                    "qty": i.qty,
+                    "unit_price": i.unit_price,
+                    "subtotal": i.subtotal,
+                }
+                for i in s.items
+            ],
+        }
+        for s in sales
+    ]
+
+
+# --- ENVÍOS A DOMICILIO ---
 @app.get("/api/deliveries")
 def list_deliveries(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Delivery).order_by(Delivery.created_at.desc()).limit(60).all()
-
-
-@app.post("/api/deliveries")
-def create_delivery(payload: DeliveryCreate, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
-    code = f"ENV-{uuid.uuid4().hex[:4].upper()}"
-    deliv = Delivery(
-        code=code,
-        sale_folio=(payload.sale_folio or "").strip(),
-        client_name=payload.client_name.strip(),
-        phone=payload.phone.strip(),
-        address=payload.address.strip(),
-        reference=(payload.reference or "").strip(),
-        driver=payload.driver,
-        payment_status=payload.payment_status,
-        total=payload.total,
-        items_summary=(payload.items_summary or "").strip(),
-        status="Pendiente",
-    )
-    db.add(deliv)
-    db.commit()
-    db.refresh(deliv)
-    log_audit(db, current_user.username, "CREAR_ENVIO", f"{code} -> {deliv.client_name} ({deliv.driver})")
-    return deliv
+    return db.query(Delivery).order_by(Delivery.created_at.desc()).limit(100).all()
 
 
 @app.put("/api/deliveries/{delivery_id}/status")
-def update_delivery_status(delivery_id: int, payload: DeliveryStatusUpdate, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
-    deliv = db.query(Delivery).filter(Delivery.id == delivery_id).first()
-    if not deliv:
-        raise HTTPException(status_code=404, detail="Envío no encontrado")
-    deliv.status = payload.status
-    if payload.status == "En Camino" and not deliv.transit_at:
-        deliv.transit_at = datetime.now()
-    if payload.status == "Entregado" and not deliv.delivered_at:
-        deliv.delivered_at = datetime.now()
+def update_delivery_status(delivery_id: int, payload: DeliveryStatusSchema, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    d = db.query(Delivery).filter(Delivery.id == delivery_id).first()
+    if not d:
+        raise HTTPException(status_code=404, detail="Pedido de envío no encontrado")
+    d.status = payload.status
+    if payload.driver_name:
+        d.driver_name = payload.driver_name
+    if payload.payment_status:
+        d.payment_status = payload.payment_status
+    if payload.status == "En Camino" and not d.transit_at:
+        d.transit_at = datetime.now()
+    if payload.status == "Entregado":
+        d.delivered_at = datetime.now()
+        d.payment_status = "Pagado"
     db.commit()
-    log_audit(db, current_user.username, "ESTADO_ENVIO", f"{deliv.code} -> {payload.status}")
-    return {"ok": True}
+    db.refresh(d)
+    log_audit(db, current_user.username, "ENVIO_ESTATUS", f"{d.folio} -> {d.status} ({d.driver_name})")
+    return d
 
 
-# ==============================================================================
-# 11B. ENDPOINTS DE GASTOS, CORTE DE CAJA Y REPORTE REMOTO EJECUTIVO
-# ==============================================================================
+# --- GASTOS Y CORTE DE CAJA ---
 @app.get("/api/expenses")
-def list_expenses(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Expense).order_by(Expense.created_at.desc()).limit(60).all()
+def list_expenses(current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    return db.query(Expense).order_by(Expense.created_at.desc()).limit(100).all()
 
 
 @app.post("/api/expenses")
-def create_expense(payload: ExpenseCreate, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+def create_expense(payload: ExpenseCreateSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    if payload.amount <= 0:
+        raise HTTPException(status_code=400, detail="El monto del gasto debe ser mayor a 0")
+    expense_dt = datetime.now()
+    if payload.created_at:
+        try:
+            expense_dt = datetime.fromisoformat(payload.created_at)
+        except ValueError:
+            expense_dt = datetime.now()
     exp = Expense(
-        concept=payload.concept.strip(),
+        concept=payload.concept,
         category=payload.category,
-        amount=payload.amount,
+        amount=round(payload.amount, 2),
+        user_name=current_user.full_name,
+        created_at=expense_dt,
     )
     db.add(exp)
     db.commit()
     db.refresh(exp)
-    log_audit(db, current_user.username, "GASTO_MENOR", f"{exp.concept}: -${exp.amount:.2f}")
+    log_audit(db, current_user.username, "GASTO", f"{exp.concept}: ${exp.amount:.2f} ({exp.created_at.strftime('%Y-%m-%d %H:%M')})")
     return exp
 
 
-def _compute_day_cash_metrics(db: Session, start_date: str, end_date: Optional[str] = None, initial_fund: float = 1500.0):
-    if not end_date or end_date < start_date:
-        end_date = start_date
+def _compute_day_cash_metrics(db: Session, start_date_str: str, end_date_str: Optional[str] = None, initial_fund: float = 1500.0):
+    target_start = datetime.strptime(start_date_str, "%Y-%m-%d").date()
+    target_end = datetime.strptime(end_date_str or start_date_str, "%Y-%m-%d").date()
+    if target_end < target_start:
+        target_end = target_start
 
-    all_sales = db.query(Sale).all()
-    day_sales = [
-        s for s in all_sales
-        if s.created_at
-        and start_date <= s.created_at.strftime("%Y-%m-%d") <= end_date
-        and (s.status or "completada") != "cancelada"
-    ]
+    start = datetime.combine(target_start, datetime.min.time())
+    end = datetime.combine(target_end, datetime.max.time())
 
-    all_expenses = db.query(Expense).all()
-    day_expenses = [
-        e for e in all_expenses
-        if e.created_at and start_date <= e.created_at.strftime("%Y-%m-%d") <= end_date
-    ]
+    sales = db.query(Sale).filter(Sale.created_at >= start, Sale.created_at <= end, Sale.status != "cancelada").all()
+    expenses = db.query(Expense).filter(Expense.created_at >= start, Expense.created_at <= end).all()
 
-    cash_sales = round(sum(s.total for s in day_sales if s.payment_method == "efectivo"), 2)
-    transfer_sales = round(sum(s.total for s in day_sales if s.payment_method == "transferencia"), 2)
-    credit_sales = round(sum(s.total for s in day_sales if s.payment_method == "credito"), 2)
-    total_expenses = round(sum(e.amount for e in day_expenses), 2)
+    cash_sales = round(sum(s.total for s in sales if s.payment_method == "efectivo"), 2)
+    transfer_sales = round(sum(s.total for s in sales if s.payment_method in ("transferencia", "tarjeta")), 2)
+    credit_sales = round(sum(s.total for s in sales if s.payment_method == "credito"), 2)
+    total_expenses = round(sum(e.amount for e in expenses), 2)
     expected_cash = round(initial_fund + cash_sales - total_expenses, 2)
 
     return {
-        "date_str": start_date,
-        "end_date_str": end_date,
-        "is_range": start_date != end_date,
-        "tickets_count": len(day_sales),
+        "date_str": target_start.strftime("%Y-%m-%d"),
+        "end_date_str": target_end.strftime("%Y-%m-%d"),
+        "is_range": target_start != target_end,
         "initial_fund": round(initial_fund, 2),
         "total_cash_sales": cash_sales,
         "total_transfer_sales": transfer_sales,
         "total_credit_sales": credit_sales,
-        "total_sales": round(cash_sales + transfer_sales + credit_sales, 2),
+        "total_sales_all": round(cash_sales + transfer_sales + credit_sales, 2),
         "total_expenses": total_expenses,
         "expected_cash": expected_cash,
+        "tickets_count": len(sales),
     }
 
 
@@ -1091,7 +1126,7 @@ def _compute_day_cash_metrics(db: Session, start_date: str, end_date: Optional[s
 def get_cash_register(
     date_str: Optional[str] = None,
     end_date_str: Optional[str] = None,
-    initial_fund: float = 1500.0,
+    initial_fund: Optional[float] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1099,8 +1134,18 @@ def get_cash_register(
     target_end = end_date_str or target_start
     if target_end < target_start:
         target_end = target_start
-    metrics = _compute_day_cash_metrics(db, target_start, target_end, initial_fund)
+
+    last_opening = db.query(CashOpening).filter(CashOpening.date_str == target_start).order_by(CashOpening.id.desc()).first()
+    effective_fund = initial_fund if initial_fund is not None else (last_opening.initial_fund if last_opening else 1500.0)
+
+    metrics = _compute_day_cash_metrics(db, target_start, target_end, effective_fund)
     last_closing = db.query(CashClosing).filter(CashClosing.date_str == target_end).order_by(CashClosing.id.desc()).first()
+    metrics["last_opening"] = {
+        "initial_fund": last_opening.initial_fund,
+        "notes": last_opening.notes or "",
+        "opened_by": last_opening.opened_by,
+        "opened_at": last_opening.opened_at.isoformat(),
+    } if last_opening else None
     metrics["last_closing"] = {
         "declared_cash": last_closing.declared_cash,
         "difference": last_closing.difference,
@@ -1108,6 +1153,30 @@ def get_cash_register(
         "closed_at": last_closing.closed_at.isoformat(),
     } if last_closing else None
     return metrics
+
+
+@app.post("/api/cash-register/open")
+def open_cash_register(payload: CashOpenSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    if payload.initial_fund < 0:
+        raise HTTPException(status_code=400, detail="El fondo inicial no puede ser negativo")
+    opening = CashOpening(
+        date_str=payload.date_str,
+        initial_fund=round(payload.initial_fund, 2),
+        notes=(payload.notes or "").strip(),
+        opened_by=current_user.full_name,
+    )
+    db.add(opening)
+    db.commit()
+    db.refresh(opening)
+    log_audit(db, current_user.username, "ABRIR_CAJA", f"Fecha {payload.date_str} | Fondo inicial: ${opening.initial_fund:.2f}")
+    return {
+        "id": opening.id,
+        "date_str": opening.date_str,
+        "initial_fund": opening.initial_fund,
+        "notes": opening.notes,
+        "opened_by": opening.opened_by,
+        "opened_at": opening.opened_at.isoformat(),
+    }
 
 
 @app.post("/api/cash-register/close")
@@ -1122,177 +1191,114 @@ def close_cash_register(payload: CashCloseSchema, current_user: User = Depends(r
         total_credit_sales=metrics["total_credit_sales"],
         total_expenses=metrics["total_expenses"],
         expected_cash=metrics["expected_cash"],
-        declared_cash=payload.declared_cash,
+        declared_cash=round(payload.declared_cash, 2),
         difference=diff,
         closed_by=current_user.full_name,
     )
     db.add(closing)
     db.commit()
     db.refresh(closing)
-    log_audit(db, current_user.username, "CORTE_Z_CAJA", f"Fecha {payload.date_str} | Esperado: ${metrics['expected_cash']:.2f} | Declarado: ${payload.declared_cash:.2f} | Dif: ${diff:.2f}")
-    return {
-        "id": closing.id,
-        "date_str": closing.date_str,
-        "tickets_count": metrics["tickets_count"],
-        "initial_fund": closing.initial_fund,
-        "total_cash_sales": closing.total_cash_sales,
-        "total_transfer_sales": closing.total_transfer_sales,
-        "total_credit_sales": closing.total_credit_sales,
-        "total_sales": metrics["total_sales"],
-        "total_expenses": closing.total_expenses,
-        "expected_cash": closing.expected_cash,
-        "declared_cash": closing.declared_cash,
-        "difference": closing.difference,
-        "closed_by": closing.closed_by,
-        "closed_at": closing.closed_at.isoformat(),
-    }
+    log_audit(db, current_user.username, "CORTE_CAJA_Z", f"Fecha {payload.date_str} | Esperado: ${closing.expected_cash:.2f} | Declarado: ${closing.declared_cash:.2f} | Dif: ${diff:+.2f}")
+    return closing
 
 
+# --- REPORTE EJECUTIVO Y VENTAS POR PRODUCTO (EXCLUSIVO ADMINISTRADOR / DUEÑO) ---
 @app.get("/api/reports/executive")
-def executive_report(
+def get_executive_report(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     today_str = datetime.now().strftime("%Y-%m-%d")
-    s_date = start_date or today_str
-    e_date = end_date or today_str
+    s_date = datetime.strptime(start_date or today_str, "%Y-%m-%d").date()
+    e_date = datetime.strptime(end_date or today_str, "%Y-%m-%d").date()
+    if e_date < s_date:
+        e_date = s_date
 
-    all_sales = db.query(Sale).order_by(Sale.created_at.desc()).all()
-    filtered_sales = [
-        s for s in all_sales
-        if s.created_at and s_date <= s.created_at.strftime("%Y-%m-%d") <= e_date
-    ]
-    active_sales = [s for s in filtered_sales if (s.status or "completada") != "cancelada"]
+    start_dt = datetime.combine(s_date, datetime.min.time())
+    end_dt = datetime.combine(e_date, datetime.max.time())
 
-    all_expenses = db.query(Expense).order_by(Expense.created_at.desc()).all()
-    filtered_expenses = [
-        e for e in all_expenses
-        if e.created_at and s_date <= e.created_at.strftime("%Y-%m-%d") <= e_date
-    ]
+    sales_all = db.query(Sale).filter(Sale.created_at >= start_dt, Sale.created_at <= end_dt).order_by(Sale.created_at.desc()).all()
+    active_sales = [s for s in sales_all if (s.status or "completada") != "cancelada"]
+    expenses = db.query(Expense).filter(Expense.created_at >= start_dt, Expense.created_at <= end_dt).all()
+    mermas = db.query(Merma).filter(Merma.created_at >= start_dt, Merma.created_at <= end_dt).all()
 
-    all_mermas = db.query(Merma).order_by(Merma.created_at.desc()).all()
-    filtered_mermas = [
-        m for m in all_mermas
-        if m.created_at and s_date <= m.created_at.strftime("%Y-%m-%d") <= e_date
-    ]
+    total_sales = round(sum(s.total for s in active_sales), 2)
+    cash_sales = round(sum(s.total for s in active_sales if s.payment_method == "efectivo"), 2)
+    transfer_sales = round(sum(s.total for s in active_sales if s.payment_method in ("transferencia", "tarjeta")), 2)
+    credit_sales = round(sum(s.total for s in active_sales if s.payment_method == "credito"), 2)
+    total_expenses = round(sum(e.amount for e in expenses), 2)
+    total_merma_loss = round(sum(m.cost_loss for m in mermas), 2)
+    net_profit_est = round(total_sales - total_expenses - total_merma_loss, 2)
 
-    all_deliveries = db.query(Delivery).order_by(Delivery.created_at.desc()).all()
-    filtered_deliveries = [
-        d for d in all_deliveries
-        if d.created_at and s_date <= d.created_at.strftime("%Y-%m-%d") <= e_date
-    ]
+    prod_map = {}
+    for s in active_sales:
+        for item in s.items:
+            key = f"{item.product_name}|{item.unit}"
+            if key not in prod_map:
+                prod_map[key] = {
+                    "product_name": item.product_name,
+                    "unit": item.unit,
+                    "qty_sold": 0.0,
+                    "total_amount": 0.0,
+                }
+            prod_map[key]["qty_sold"] = round(prod_map[key]["qty_sold"] + item.qty, 3)
+            prod_map[key]["total_amount"] = round(prod_map[key]["total_amount"] + item.subtotal, 2)
 
-    total_sales_amt = round(sum(s.total for s in active_sales), 2)
-    cash_amt = round(sum(s.total for s in active_sales if s.payment_method == "efectivo"), 2)
-    transfer_amt = round(sum(s.total for s in active_sales if s.payment_method == "transferencia"), 2)
-    credit_amt = round(sum(s.total for s in active_sales if s.payment_method == "credito"), 2)
-    expenses_amt = round(sum(e.amount for e in filtered_expenses), 2)
-    net_utility = round(total_sales_amt - expenses_amt, 2)
-
-    clients = db.query(Client).all()
-    total_receivable = round(sum(c.debt for c in clients), 2)
-
-    suppliers = db.query(Supplier).filter(Supplier.paid == False).all()
-    total_payable = round(sum(sup.amount for sup in suppliers), 2)
-
-    products = db.query(Product).filter(Product.active == True).all()
-    inventory_cost_val = round(sum(p.stock * p.cost for p in products), 2)
-    inventory_retail_val = round(sum(p.stock * p.price for p in products), 2)
-    low_stock_items = [
-        {
-            "sku": p.sku,
-            "name": p.name,
-            "stock": p.stock,
-            "min_stock": p.min_stock,
-            "unit": p.unit,
-        }
-        for p in products if p.stock <= p.min_stock
-    ]
+    products_breakdown = sorted(prod_map.values(), key=lambda x: x["total_amount"], reverse=True)
 
     return {
-        "start_date": s_date,
-        "end_date": e_date,
+        "start_date": s_date.strftime("%Y-%m-%d"),
+        "end_date": e_date.strftime("%Y-%m-%d"),
         "summary": {
-            "total_sales": total_sales_amt,
+            "total_sales": total_sales,
+            "cash_sales": cash_sales,
+            "transfer_sales": transfer_sales,
+            "credit_sales": credit_sales,
             "tickets_count": len(active_sales),
-            "cash_sales": cash_amt,
-            "transfer_sales": transfer_amt,
-            "credit_sales": credit_amt,
-            "total_expenses": expenses_amt,
-            "net_utility": net_utility,
-            "total_receivable": total_receivable,
-            "total_payable": total_payable,
-            "inventory_cost_value": inventory_cost_val,
-            "inventory_retail_value": inventory_retail_val,
-            "deliveries_count": len(filtered_deliveries),
-            "mermas_count": len(filtered_mermas),
+            "cancelled_count": len(sales_all) - len(active_sales),
+            "total_expenses": total_expenses,
+            "total_merma_loss": total_merma_loss,
+            "net_profit_est": net_profit_est,
         },
+        "products_breakdown": products_breakdown,
         "sales": [
             {
                 "id": s.id,
                 "folio": s.folio,
                 "client_name": s.client_name,
                 "payment_method": s.payment_method,
+                "price_tier": s.price_tier,
+                "subtotal": s.subtotal,
+                "discount": s.discount,
                 "total": s.total,
                 "amount_received": s.amount_received,
                 "change_given": s.change_given,
                 "cashier_name": s.cashier_name,
                 "status": s.status or "completada",
                 "cancel_reason": s.cancel_reason or "",
-                "items": json.loads(s.items_json or "[]"),
+                "cancelled_by": s.cancelled_by or "",
                 "created_at": s.created_at.isoformat(),
+                "items": [
+                    {
+                        "product_name": i.product_name,
+                        "unit": i.unit,
+                        "qty": i.qty,
+                        "unit_price": i.unit_price,
+                        "subtotal": i.subtotal,
+                    }
+                    for i in s.items
+                ],
             }
-            for s in filtered_sales
+            for s in sales_all
         ],
-        "expenses": [
-            {
-                "concept": e.concept,
-                "category": e.category,
-                "amount": e.amount,
-                "created_at": e.created_at.isoformat(),
-            }
-            for e in filtered_expenses
-        ],
-        "mermas": [
-            {
-                "product_name": m.product_name,
-                "quantity": m.quantity,
-                "reason": m.reason,
-                "created_at": m.created_at.isoformat(),
-            }
-            for m in filtered_mermas
-        ],
-        "deliveries": [
-            {
-                "code": d.code,
-                "sale_folio": d.sale_folio,
-                "client_name": d.client_name,
-                "driver": d.driver,
-                "status": d.status,
-                "total": d.total,
-                "created_at": d.created_at.isoformat(),
-            }
-            for d in filtered_deliveries
-        ],
-        "low_stock": low_stock_items,
     }
 
 
 @app.get("/api/audit-logs")
 def get_audit_logs(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    logs = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(50).all()
-    return [
-        {
-            "id": l.id,
-            "username": l.username,
-            "action": l.action,
-            "detail": l.detail,
-            "created_at": l.created_at.isoformat(),
-        }
-        for l in logs
-    ]
+    return db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(60).all()
 
 
 if __name__ == "__main__":
