@@ -1394,6 +1394,31 @@ def get_audit_logs(current_user: User = Depends(require_admin), db: Session = De
     ]
 
 
+@app.post("/api/admin/reset-operations")
+def reset_operations_keep_inventory(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """
+    Limpia ventas, partidas de venta, envíos a domicilio, gastos, mermas,
+    aperturas/cierres de caja, bitácora y saldos fiados/puntos de clientes,
+    conservando intactos todos los productos, existencias, fotos y usuarios.
+    """
+    try:
+        db.query(SaleItem).delete()
+        db.query(Sale).delete()
+        db.query(Delivery).delete()
+        db.query(Expense).delete()
+        db.query(Merma).delete()
+        db.query(CashOpening).delete()
+        db.query(CashClosing).delete()
+        db.query(AuditLog).delete()
+        db.query(Client).update({"debt": 0.0, "points": 0})
+        db.commit()
+        log_audit(db, current_user.username, "REINICIO_CERO", "Limpieza operativa ejecutada (inventario, fotos y usuarios conservados)")
+        return {"status": "ok"}
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al reiniciar operaciones: {str(exc)}")
+
+
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8000))
