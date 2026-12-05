@@ -726,7 +726,7 @@
       </div>
       <div class="p-4 space-y-3">
         <p id="weight-modal-price-info" class="text-xs text-slate-500 font-semibold"></p>
-        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <div id="wmode-tabs-container" class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
           <button type="button" onclick="setWeightMode('qty')" id="wmode-qty" class="py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white">Por Peso / Cant.</button>
           <button type="button" onclick="setWeightMode('amount')" id="wmode-amount" class="py-1.5 rounded-lg text-xs font-bold text-slate-600">Por Dinero ($)</button>
         </div>
@@ -735,7 +735,7 @@
           <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad (<span id="weight-modal-unit">kg</span>):</label>
           <input type="number" step="0.005" id="weight-qty-input" value="1" oninput="updateWeightModalCalc()"
             class="w-full border border-slate-300 rounded-xl p-2.5 text-xl font-black text-right outline-none focus:border-brand-500" />
-          <div class="grid grid-cols-4 gap-1.5 mt-2">
+          <div id="wmode-quick-buttons" class="grid grid-cols-4 gap-1.5 mt-2">
             <button type="button" onclick="setQuickWeight(0.25)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">250 g</button>
             <button type="button" onclick="setQuickWeight(0.5)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">½ Kg</button>
             <button type="button" onclick="setQuickWeight(1)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">1 Kg</button>
@@ -1505,16 +1505,40 @@
       }
       STATE.selectedWeightProduct = prod;
       const price = STATE.priceTier === 'mayoreo' ? prod.price_wholesale : prod.price_retail;
+      const isPiece = (prod.unit || '').toLowerCase() === 'pza';
 
       document.getElementById('weight-modal-title').textContent = prod.name;
       document.getElementById('weight-modal-price-info').textContent = `Precio ${STATE.priceTier}: $${Number(price).toFixed(2)} / ${prod.unit} (Disponible: ${formatStockQty(prod.stock)} ${prod.unit})`;
       document.getElementById('weight-modal-unit').textContent = prod.unit;
-      document.getElementById('weight-qty-input').value = 1;
+
+      const qtyInput = document.getElementById('weight-qty-input');
+      qtyInput.step = isPiece ? '1' : '0.005';
+      qtyInput.value = 1;
       document.getElementById('weight-money-input').value = '';
+
+      const tabsContainer = document.getElementById('wmode-tabs-container');
+      const quickBtns = document.getElementById('wmode-quick-buttons');
+      if (isPiece) {
+        tabsContainer.classList.add('hidden');
+        quickBtns.innerHTML = `
+          <button type="button" onclick="setQuickWeight(1)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">1 pza</button>
+          <button type="button" onclick="setQuickWeight(2)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">2 pzas</button>
+          <button type="button" onclick="setQuickWeight(3)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">3 pzas</button>
+          <button type="button" onclick="setQuickWeight(5)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">5 pzas</button>
+        `;
+      } else {
+        tabsContainer.classList.remove('hidden');
+        quickBtns.innerHTML = `
+          <button type="button" onclick="setQuickWeight(0.25)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">250 g</button>
+          <button type="button" onclick="setQuickWeight(0.5)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">½ Kg</button>
+          <button type="button" onclick="setQuickWeight(1)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">1 Kg</button>
+          <button type="button" onclick="setQuickWeight(2)" class="bg-slate-100 hover:bg-slate-200 py-1.5 rounded text-xs font-bold">2 Kg</button>
+        `;
+      }
+
       setWeightMode('qty');
       document.getElementById('weight-modal').classList.remove('hidden');
       setTimeout(() => {
-        const qtyInput = document.getElementById('weight-qty-input');
         qtyInput.focus();
         qtyInput.select();
       }, 50);
@@ -1773,7 +1797,12 @@
 
         clearCart();
         await Promise.all([loadProducts(), loadClients(), loadDeliveries()]);
-        showToast(`Venta ${data.folio} cobrada correctamente`);
+        if (data.delivery_folio) {
+          setDeliveryFilter('Todos');
+          showToast(`Venta ${data.folio} cobrada y envío ${data.delivery_folio} registrado`);
+        } else {
+          showToast(`Venta ${data.folio} cobrada correctamente`);
+        }
       } catch (err) {
         showToast(err.message, 'error');
       }
