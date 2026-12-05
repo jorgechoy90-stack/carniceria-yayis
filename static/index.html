@@ -1856,6 +1856,14 @@
             <p>Cambio: $${Number(sale.change_given || 0).toFixed(2)}</p>
           ` : ''}
         </div>
+        ${sale.payment_method === 'credito' && sale.current_debt !== undefined && sale.current_debt !== null ? `
+          <div class="mt-2 pt-2 border-t border-dashed border-slate-400 text-[11px] space-y-0.5 bg-slate-50 p-1.5 rounded">
+            <p class="font-bold uppercase text-center text-[10px]">Estado de Cuenta Fiado</p>
+            <div class="flex justify-between"><span>Saldo Anterior:</span><span>$${Number(sale.previous_debt || 0).toFixed(2)}</span></div>
+            <div class="flex justify-between"><span>Nota Actual:</span><span>+$${Number(sale.total).toFixed(2)}</span></div>
+            <div class="flex justify-between font-black text-xs border-t border-slate-300 pt-0.5"><span>DEUDA ACTUAL:</span><span>$${Number(sale.current_debt).toFixed(2)}</span></div>
+          </div>
+        ` : ''}
         <div class="text-center mt-3 pt-2 border-t border-dashed border-slate-400 text-[10px]">
           <p>¡Gracias por su preferencia!</p>
         </div>
@@ -1877,7 +1885,10 @@
       const s = STATE.lastTicketData;
       if (!s) return;
       const lines = (s.items || []).map(i => `• ${formatStockQty(i.qty)} ${i.unit} ${i.product_name}: $${Number(i.subtotal).toFixed(2)}`).join('%0A');
-      const text = `*CARNICERÍA YAYIS*%0AFolio: ${s.folio}%0ACliente: ${s.client_name}%0A${lines}%0A*Total: $${Number(s.total).toFixed(2)}*`;
+      const creditInfo = (s.payment_method === 'credito' && s.current_debt !== undefined && s.current_debt !== null)
+        ? `%0A------------------%0ASaldo Anterior: $${Number(s.previous_debt || 0).toFixed(2)}%0A*DEUDA ACTUAL: $${Number(s.current_debt).toFixed(2)}*`
+        : '';
+      const text = `*CARNICERÍA YAYIS*%0AFolio: ${s.folio}%0ACliente: ${s.client_name}%0A${lines}%0A*Total Nota: $${Number(s.total).toFixed(2)}*${creditInfo}`;
       window.open(`https://wa.me/?text=${text}`, '_blank');
     }
 
