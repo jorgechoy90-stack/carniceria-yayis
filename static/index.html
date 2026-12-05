@@ -440,9 +440,6 @@
           <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
             <div class="flex items-center justify-between border-b pb-2">
               <h3 class="font-extrabold text-sm text-slate-800"><i class="fa-solid fa-calculator text-brand-600 mr-1"></i> Arqueo y Cierre de Turno</h3>
-              <button type="button" onclick="openCashRegisterModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow-xs">
-                <i class="fa-solid fa-lock-open"></i> Aperturar Caja
-              </button>
             </div>
 
             <div id="cash-opening-status-box" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs flex items-center justify-between gap-2">
@@ -2418,12 +2415,50 @@
           headers: apiHeaders(),
           body: JSON.stringify({ date_str: dateStr, initial_fund: initialFund, declared_cash: declared }),
         });
-        await parseApiResponse(res, 'Error al cerrar caja');
+        const closingData = await parseApiResponse(res, 'Error al cerrar caja');
         showToast('Corte Z cerrado y guardado correctamente');
-        loadCashSummary();
+        await loadCashSummary();
+        renderClosingTicket(closingData);
       } catch (err) {
         showToast(err.message, 'error');
       }
+    }
+
+    function renderClosingTicket(c) {
+      const diff = Number(c.difference || 0);
+      const diffLabel = diff === 0 ? 'Cuadrado ($0.00)' : `${diff > 0 ? '+' : ''}$${diff.toFixed(2)}`;
+      const container = document.getElementById('printable-ticket');
+      STATE.lastTicketData = { folio: `CORTE-Z-${c.date_str}` };
+      container.innerHTML = `
+        <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
+          <img src="/static/logo.jpeg" onerror="this.style.display='none'" alt="Logo" class="w-14 h-14 mx-auto rounded-full object-cover mb-1" />
+          <p class="font-extrabold text-sm">CARNICERÍA YAYIS</p>
+          <p class="font-black text-xs mt-0.5">REPORTE DE CIERRE DE CAJA (CORTE Z)</p>
+          <p class="text-[10px]">Fecha del Corte: <strong>${c.date_str}</strong></p>
+          <p class="text-[10px]">Emitido: ${formatDateTime(c.closed_at || new Date().toISOString())}</p>
+        </div>
+        <div class="text-[10px] border-b border-dashed border-slate-400 pb-2 mb-2 space-y-0.5">
+          <p><strong>Cerró Turno:</strong> ${c.closed_by || STATE.user?.full_name || 'Administrador'}</p>
+        </div>
+        <div class="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-2 mb-2">
+          <div class="flex justify-between"><span>Fondo Inicial:</span><strong>$${Number(c.initial_fund).toFixed(2)}</strong></div>
+          <div class="flex justify-between"><span>(+) Ventas Efectivo:</span><strong>$${Number(c.total_cash_sales).toFixed(2)}</strong></div>
+          <div class="flex justify-between"><span>(-) Gastos / Salidas:</span><strong>-$${Number(c.total_expenses).toFixed(2)}</strong></div>
+          <div class="flex justify-between border-t border-slate-300 pt-1 font-black text-xs"><span>EFECTIVO ESPERADO:</span><span>$${Number(c.expected_cash).toFixed(2)}</span></div>
+          <div class="flex justify-between font-bold"><span>EFECTIVO CONTADO:</span><span>$${Number(c.declared_cash).toFixed(2)}</span></div>
+          <div class="flex justify-between font-black"><span>DIFERENCIA:</span><span>${diffLabel}</span></div>
+        </div>
+        <div class="space-y-1 text-[10px] border-b border-dashed border-slate-400 pb-2 mb-2">
+          <p class="font-bold uppercase text-slate-600">Otros Métodos (No entran a gaveta):</p>
+          <div class="flex justify-between"><span>Transf. / Tarjeta:</span><strong>$${Number(c.total_transfer_sales).toFixed(2)}</strong></div>
+          <div class="flex justify-between"><span>Ventas Fiadas:</span><strong>$${Number(c.total_credit_sales).toFixed(2)}</strong></div>
+        </div>
+        <div class="text-center mt-4 pt-4 text-[10px]">
+          <p>______________________________</p>
+          <p class="mt-1 font-bold">Firma Responsable de Caja</p>
+        </div>
+      `;
+      document.getElementById('ticket-modal').classList.remove('hidden');
     }
 
     async function loadExpenses() {
