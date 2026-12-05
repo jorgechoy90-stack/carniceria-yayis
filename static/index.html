@@ -1189,6 +1189,23 @@
       return h;
     }
 
+    async function parseApiResponse(res, fallbackMsg = 'Error en el servidor') {
+      const raw = await res.text();
+      let data = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        if (!res.ok) throw new Error(`${fallbackMsg} (${res.status}): ${raw.slice(0, 120)}`);
+      }
+      if (!res.ok) {
+        const detail = Array.isArray(data.detail)
+          ? data.detail.map(d => d.msg).join(', ')
+          : (data.detail || fallbackMsg);
+        throw new Error(detail);
+      }
+      return data;
+    }
+
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       const el = document.createElement('div');
@@ -1218,8 +1235,7 @@
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al iniciar sesión');
+        const data = await parseApiResponse(res, 'Error al iniciar sesión');
         STATE.token = data.access_token;
         STATE.user = data.user;
         localStorage.setItem('yayis_token', STATE.token);
@@ -1785,19 +1801,7 @@
           headers: apiHeaders(),
           body: JSON.stringify(payload),
         });
-        const rawText = await res.text();
-        let data = {};
-        try {
-          data = rawText ? JSON.parse(rawText) : {};
-        } catch {
-          throw new Error(`Error del servidor (${res.status}): ${rawText.slice(0, 120)}`);
-        }
-        if (!res.ok) {
-          const detail = Array.isArray(data.detail)
-            ? data.detail.map(d => d.msg).join(', ')
-            : (data.detail || 'Error al registrar venta');
-          throw new Error(detail);
-        }
+        const data = await parseApiResponse(res, 'Error al registrar venta');
 
         STATE.lastTicketData = data;
         renderTicketModal(data);
@@ -1881,7 +1885,7 @@
     async function openTodaySalesModal() {
       try {
         const res = await fetch(`/api/sales?date_str=${todayISO()}&limit=60`, { headers: apiHeaders(false) });
-        const sales = await res.json();
+        const sales = await parseApiResponse(res, 'Error al cargar recibos del día');
         const tbody = document.getElementById('today-sales-tbody');
         if (!sales.length) {
           tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">No hay ventas registradas hoy.</td></tr>';
@@ -1906,7 +1910,7 @@
         }
         document.getElementById('today-sales-modal').classList.remove('hidden');
       } catch (err) {
-        showToast('Error al cargar recibos del día', 'error');
+        showToast(err.message, 'error');
       }
     }
 
@@ -1931,8 +1935,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ reason }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al cancelar recibo');
+        const data = await parseApiResponse(res, 'Error al cancelar recibo');
 
         closeModal('cancel-sale-modal');
         showToast(`Recibo ${data.folio} cancelado y stock restaurado`);
@@ -2048,7 +2051,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ status }),
         });
-        if (!res.ok) throw new Error('Error al actualizar envío');
+        await parseApiResponse(res, 'Error al actualizar envío');
         showToast(`Envío actualizado a: ${status}`);
         loadDeliveries();
       } catch (err) {
@@ -2200,8 +2203,7 @@
         const url = id ? `/api/clients/${id}` : '/api/clients';
         const method = id ? 'PUT' : 'POST';
         const res = await fetch(url, { method, headers: apiHeaders(), body: JSON.stringify(payload) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al guardar cliente');
+        await parseApiResponse(res, 'Error al guardar cliente');
         closeModal('client-modal');
         await loadClients();
         showToast('Cliente guardado correctamente');
@@ -2222,8 +2224,7 @@
           method: 'DELETE',
           headers: apiHeaders(false),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al eliminar cliente');
+        await parseApiResponse(res, 'Error al eliminar cliente');
         await loadClients();
         showToast(`Cliente ${c.name} eliminado`);
       } catch (err) {
@@ -2253,8 +2254,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ amount, payment_method }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al registrar abono');
+        await parseApiResponse(res, 'Error al registrar abono');
         closeModal('debt-modal');
         await loadClients();
         showToast('Abono registrado correctamente');
@@ -2277,7 +2277,7 @@
           ? `/api/cash-register?date_str=${startDate}&end_date_str=${endDate}&initial_fund=${manualFund}`
           : `/api/cash-register?date_str=${startDate}&end_date_str=${endDate}`;
         const res = await fetch(url, { headers: apiHeaders(false) });
-        const data = await res.json();
+        const data = await parseApiResponse(res, 'Error al consultar corte de caja');
         STATE.lastCashMetrics = data;
 
         if (!useManualFund) {
@@ -2342,8 +2342,7 @@
           headers: apiHeaders(),
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al aperturar caja');
+        const data = await parseApiResponse(res, 'Error al aperturar caja');
         closeModal('open-cash-modal');
         document.getElementById('cash-date-input').value = payload.date_str;
         document.getElementById('cash-end-date-input').value = payload.date_str;
@@ -2408,8 +2407,7 @@
           headers: apiHeaders(),
           body: JSON.stringify({ date_str: dateStr, initial_fund: initialFund, declared_cash: declared }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al cerrar caja');
+        await parseApiResponse(res, 'Error al cerrar caja');
         showToast('Corte Z cerrado y guardado correctamente');
         loadCashSummary();
       } catch (err) {
@@ -2445,8 +2443,7 @@
           headers: apiHeaders(),
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al registrar gasto');
+        await parseApiResponse(res, 'Error al registrar gasto');
         document.getElementById('exp-concept').value = '';
         document.getElementById('exp-amount').value = '';
         document.getElementById('exp-datetime').value = nowDateTimeLocalISO();
@@ -2541,8 +2538,7 @@
           headers: { Authorization: `Bearer ${STATE.token}` },
           body: formData,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al subir imagen');
+        const data = await parseApiResponse(res, 'Error al subir imagen');
         document.getElementById('prod-image-url').value = data.image_url;
         showToast('Imagen cargada correctamente');
       } catch (err) {
@@ -2571,8 +2567,7 @@
         const url = id ? `/api/products/${id}` : '/api/products';
         const method = id ? 'PUT' : 'POST';
         const res = await fetch(url, { method, headers: apiHeaders(), body: JSON.stringify(payload) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al guardar producto');
+        await parseApiResponse(res, 'Error al guardar producto');
         closeModal('product-modal');
         await loadProducts();
         showToast('Producto guardado');
@@ -2590,7 +2585,7 @@
     async function deleteProduct(prodId) {
       try {
         const res = await fetch(`/api/products/${prodId}`, { method: 'DELETE', headers: apiHeaders(false) });
-        if (!res.ok) throw new Error('Error al eliminar');
+        await parseApiResponse(res, 'Error al eliminar');
         await loadProducts();
         showToast('Producto eliminado del catálogo');
       } catch (err) {
@@ -2614,8 +2609,7 @@
       };
       try {
         const res = await fetch('/api/mermas', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Error al registrar merma');
+        await parseApiResponse(res, 'Error al registrar merma');
         closeModal('merma-modal');
         await Promise.all([loadProducts(), loadMermas()]);
         showToast('Merma registrada y descontada');
@@ -2664,11 +2658,14 @@
         phone: document.getElementById('sup-phone').value.trim(),
         notes: document.getElementById('sup-notes').value.trim(),
       };
-      const res = await fetch('/api/suppliers', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload) });
-      if (res.ok) {
+      try {
+        const res = await fetch('/api/suppliers', { method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload) });
+        await parseApiResponse(res, 'Error al guardar proveedor');
         closeModal('supplier-modal');
         loadSuppliers();
         showToast('Proveedor guardado');
+      } catch (err) {
+        showToast(err.message, 'error');
       }
     });
 
@@ -2692,8 +2689,7 @@
 
       try {
         const res = await fetch(`/api/reports/executive?start_date=${start}&end_date=${end}`, { headers: apiHeaders(false) });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await parseApiResponse(res, 'Error al cargar reporte');
         STATE.lastExecutiveReport = data;
         const s = data.summary;
 
@@ -2850,8 +2846,7 @@
               active: document.getElementById('user-active').checked,
             }),
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.detail || 'Error al actualizar usuario');
+          await parseApiResponse(res, 'Error al actualizar usuario');
         } else {
           if (!password) throw new Error('Ingresa una contraseña para el nuevo usuario');
           const res = await fetch('/api/users', {
@@ -2864,8 +2859,7 @@
               password,
             }),
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.detail || 'Error al crear usuario');
+          await parseApiResponse(res, 'Error al crear usuario');
         }
         closeModal('user-modal');
         loadUsers();
