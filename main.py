@@ -268,12 +268,37 @@ def auto_sync_all_columns():
             "UPDATE products SET active = TRUE WHERE active IS NULL",
             "UPDATE users SET active = TRUE WHERE active IS NULL",
             "UPDATE sales SET status = 'completada' WHERE status IS NULL OR status = ''",
+            "ALTER TABLE sales ALTER COLUMN client_id DROP NOT NULL",
+            "ALTER TABLE sales ALTER COLUMN cancel_reason DROP NOT NULL",
+            "ALTER TABLE sales ALTER COLUMN cancelled_by DROP NOT NULL",
+            "ALTER TABLE sales ALTER COLUMN cancelled_at DROP NOT NULL",
+            "ALTER TABLE sale_items ALTER COLUMN product_id DROP NOT NULL",
+            "ALTER TABLE deliveries ALTER COLUMN transit_at DROP NOT NULL",
+            "ALTER TABLE deliveries ALTER COLUMN delivered_at DROP NOT NULL",
         ]:
             try:
                 with engine.begin() as conn:
                     conn.execute(text(extra_sql))
             except Exception:
                 pass
+        # Quitar restricciones NOT NULL heredadas en columnas no primarias de sales/sale_items/deliveries
+        try:
+            with engine.begin() as conn:
+                rows = conn.execute(text("""
+                    SELECT table_name, column_name
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name IN ('sales', 'sale_items', 'deliveries')
+                      AND is_nullable = 'NO'
+                      AND column_name <> 'id'
+                """)).fetchall()
+                for t_name, c_name in rows:
+                    try:
+                        conn.execute(text(f"ALTER TABLE {t_name} ALTER COLUMN {c_name} DROP NOT NULL"))
+                    except Exception:
+                        pass
+        except Exception:
+            pass
 
 
 auto_sync_all_columns()
@@ -895,9 +920,14 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
             status="completada",
             cancel_reason="",
             cancelled_by="",
-            items=sale_items_objs,
+            created_at=datetime.now(),
         )
         db.add(sale)
+        db.flush()
+
+        for si in sale_items_objs:
+            si.sale_id = sale.id
+            db.add(si)
 
         delivery_created = None
         if payload.is_delivery:
@@ -915,6 +945,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
                 payment_status=(d_info.payment_status if d_info and d_info.payment_status else None) or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
                 driver_name=(d_info.driver_name if d_info and d_info.driver_name else None) or "Por asignar",
                 status="Pendiente",
+                created_at=datetime.now(),
             )
             db.add(delivery_created)
 
