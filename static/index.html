@@ -111,64 +111,64 @@
   <!-- ===================================================================== -->
   <div id="app-screen" class="hidden min-h-screen flex flex-col">
 
-    <!-- BARRA SUPERIOR BLANCA CON ACENTO ROJO (CLÁSICA ORIGINAL) -->
-    <header class="bg-white border-b border-slate-200 shadow-xs sticky top-0 z-40">
+    <!-- BARRA SUPERIOR ROJA CLÁSICA ORIGINAL -->
+    <header class="bg-brand-800 text-white shadow-md sticky top-0 z-40">
       <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <!-- Logo y Marca -->
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-full bg-brand-50 flex items-center justify-center shadow-xs overflow-hidden border-2 border-brand-600 shrink-0">
+          <div class="w-11 h-11 rounded-full bg-white flex items-center justify-center shadow-xs overflow-hidden border-2 border-amber-400 shrink-0">
             <img src="/static/logo.jpeg" alt="Logo Carnicería Yayis" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-            <span class="hidden text-brand-700 text-lg items-center justify-center"><i class="fa-solid fa-drumstick-bite"></i></span>
+            <span class="hidden text-brand-800 text-lg items-center justify-center"><i class="fa-solid fa-drumstick-bite"></i></span>
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-extrabold text-lg tracking-tight text-brand-800">CARNICERÍA YAYIS</span>
-              <span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">EN LÍNEA</span>
+              <span class="font-extrabold text-lg tracking-tight text-white">CARNICERÍA YAYIS</span>
+              <span class="bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">EN LÍNEA</span>
             </div>
-            <p class="text-[11px] text-slate-500 font-medium">Res, Puerco y Pollo</p>
+            <p class="text-[11px] text-brand-200 font-medium">Res, Puerco y Pollo</p>
           </div>
         </div>
 
         <!-- Navegación por Pestañas (según rol) -->
         <nav id="main-nav" class="flex flex-wrap items-center gap-1.5">
-          <button onclick="switchTab('pos')" data-tab="pos" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-brand-600 text-white shadow-xs">
+          <button onclick="switchTab('pos')" data-tab="pos" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-white text-brand-800 shadow-xs">
             <i class="fa-solid fa-cash-register"></i> Punto de Venta
           </button>
-          <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-boxes-stacked"></i> Inventario & Mermas
           </button>
-          <button onclick="switchTab('deliveries')" data-tab="deliveries" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('deliveries')" data-tab="deliveries" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-motorcycle"></i> Envíos a Domicilio
-            <span id="badge-deliveries" class="hidden bg-amber-500 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+            <span id="badge-deliveries" class="hidden bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
           </button>
-          <button onclick="switchTab('clients')" data-tab="clients" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('clients')" data-tab="clients" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-users"></i> Clientes & Fiados
           </button>
-          <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-truck-field"></i> Proveedores & Pagos
           </button>
-          <button onclick="switchTab('cash')" data-tab="cash" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('cash')" data-tab="cash" class="nav-btn pos-or-admin px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-vault"></i> Corte de Caja
           </button>
-          <button onclick="switchTab('reports')" data-tab="reports" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('reports')" data-tab="reports" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-chart-line"></i> Reporte Remoto
           </button>
-          <button onclick="switchTab('users')" data-tab="users" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
+          <button onclick="switchTab('users')" data-tab="users" class="nav-btn admin-only px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 text-brand-100 hover:bg-brand-700 hover:text-white">
             <i class="fa-solid fa-user-shield"></i> Usuarios
           </button>
         </nav>
 
         <!-- Usuario activo + Alertas Stock + Salir -->
         <div class="flex items-center gap-2.5">
-          <button id="header-stock-alert-btn" onclick="switchTab('inventory')" class="hidden bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow animate-pulse">
+          <button id="header-stock-alert-btn" onclick="switchTab('inventory')" class="hidden bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow animate-pulse">
             <i class="fa-solid fa-triangle-exclamation"></i>
             <span id="header-stock-alert-text">0 alertas stock</span>
           </button>
           <div class="text-right hidden sm:block">
-            <p id="header-user-name" class="text-xs font-bold text-slate-800">Usuario</p>
-            <p id="header-user-role" class="text-[10px] uppercase tracking-wider text-brand-700 font-bold">ROL</p>
+            <p id="header-user-name" class="text-xs font-bold text-white">Usuario</p>
+            <p id="header-user-role" class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">ROL</p>
           </div>
-          <button onclick="logout()" title="Cerrar Sesión" class="bg-slate-100 hover:bg-red-600 text-slate-600 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition">
+          <button onclick="logout()" title="Cerrar Sesión" class="bg-brand-900 hover:bg-red-950 text-brand-100 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition">
             <i class="fa-solid fa-power-off"></i>
           </button>
         </div>
@@ -1359,11 +1359,11 @@
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         if (btn.dataset.tab === tabName) {
-          btn.classList.add('bg-brand-600', 'text-white', 'shadow-xs');
-          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+          btn.classList.add('bg-white', 'text-brand-800', 'shadow-xs');
+          btn.classList.remove('text-brand-100', 'hover:bg-brand-700', 'hover:text-white');
         } else {
-          btn.classList.remove('bg-brand-600', 'text-white', 'shadow-xs');
-          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+          btn.classList.remove('bg-white', 'text-brand-800', 'shadow-xs');
+          btn.classList.add('text-brand-100', 'hover:bg-brand-700', 'hover:text-white');
         }
       });
 
