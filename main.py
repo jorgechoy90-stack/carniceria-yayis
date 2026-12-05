@@ -882,6 +882,11 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
             )
             summary_parts.append(f"{float(item.qty):g} {prod.unit or 'kg'} {prod.name}")
 
+        discount_val = round(float(payload.discount or 0.0), 2)
+        total = round(max(0.0, subtotal - discount_val), 2)
+        received_val = round(float(payload.amount_received or total), 2)
+        change_given = round(max(0.0, received_val - total), 2) if payload.payment_method == "efectivo" else 0.0
+
         # Actualizar cliente (crédito fiado y puntos de lealtad)
         client_obj = None
         previous_debt = 0.0
