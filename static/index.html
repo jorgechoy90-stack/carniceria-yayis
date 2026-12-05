@@ -536,6 +536,9 @@
           <p class="text-xs text-slate-500">Gestiona existencias, precios de venta, costos, fotos de productos, mermas y alertas de stock bajo.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openResetSystemModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-broom text-amber-400"></i> Iniciar desde 0
+          </button>
           <button type="button" onclick="openMermaModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5">
             <i class="fa-solid fa-scale-unbalanced-flip"></i> Registrar Merma
           </button>
@@ -1148,6 +1151,36 @@
         </div>
         <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 rounded-xl shadow">
           Confirmar Apertura de Caja
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 13: REINICIAR OPERACIONES DESDE 0 (CONSERVA INVENTARIO Y FOTOS) -->
+  <div id="reset-system-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+        <h3 class="font-extrabold text-sm"><i class="fa-solid fa-broom text-amber-400 mr-1.5"></i> Iniciar Sistema desde 0</h3>
+        <button type="button" onclick="closeModal('reset-system-modal')" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="reset-system-form" class="p-4 space-y-3 text-xs">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-emerald-900 space-y-1">
+          <p class="font-extrabold"><i class="fa-solid fa-shield-check mr-1"></i> Lo que SÍ se conserva intacto:</p>
+          <p>• Todos tus productos, precios, existencias y fotos.</p>
+          <p>• Todos tus usuarios y contraseñas.</p>
+          <p>• Tus clientes registrados y proveedores (con saldos en $0.00).</p>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-red-900 space-y-1">
+          <p class="font-extrabold"><i class="fa-solid fa-trash-can mr-1"></i> Lo que se borra para arrancar en limpio:</p>
+          <p>• Todas las ventas de prueba, tickets, envíos a domicilio, gastos, mermas, aperturas/cierres de caja y saldos fiados.</p>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Escribe <span class="text-red-600 font-mono">CERO</span> para confirmar:</label>
+          <input type="text" id="reset-confirm-word" required placeholder="CERO"
+            class="w-full border border-slate-300 rounded-lg p-2 font-black uppercase text-center tracking-widest" />
+        </div>
+        <button type="submit" id="reset-submit-btn" class="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold py-2.5 rounded-xl shadow">
+          Limpiar Pruebas e Iniciar en 0
         </button>
       </form>
     </div>
@@ -2727,6 +2760,44 @@
       document.getElementById('supplier-form').reset();
       document.getElementById('supplier-modal').classList.remove('hidden');
     }
+
+    function openResetSystemModal() {
+      document.getElementById('reset-system-form').reset();
+      document.getElementById('reset-system-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('reset-system-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const word = (document.getElementById('reset-confirm-word').value || '').trim().toUpperCase();
+      if (word !== 'CERO') {
+        showToast('Escribe la palabra CERO para confirmar', 'error');
+        return;
+      }
+      const btn = document.getElementById('reset-submit-btn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/reset-operations', {
+          method: 'POST',
+          headers: apiHeaders(false),
+        });
+        await parseApiResponse(res, 'Error al limpiar operaciones');
+        closeModal('reset-system-modal');
+        clearCart();
+        await Promise.all([
+          loadProducts(),
+          loadClients(),
+          loadDeliveries(),
+          loadCashSummary(),
+          loadExpenses(),
+          loadMermas(),
+        ]);
+        showToast('Sistema reiniciado desde 0. Inventario y fotos conservados.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
 
     document.getElementById('supplier-form').addEventListener('submit', async (e) => {
       e.preventDefault();
