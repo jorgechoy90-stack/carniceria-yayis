@@ -882,25 +882,25 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
             )
             summary_parts.append(f"{float(item.qty):g} {prod.unit or 'kg'} {prod.name}")
 
-        discount_val = round(float(payload.discount or 0.0), 2)
-        total = round(max(0.0, subtotal - discount_val), 2)
-        received_val = round(float(payload.amount_received or total), 2)
-        change_given = round(max(0.0, received_val - total), 2) if payload.payment_method == "efectivo" else 0.0
-
+        # Actualizar cliente (crédito fiado y puntos de lealtad)
         client_obj = None
+        previous_debt = 0.0
+        current_debt = 0.0
         if payload.client_id:
             client_obj = db.query(Client).filter(Client.id == payload.client_id).first()
             if client_obj:
+                previous_debt = round(float(client_obj.debt or 0.0), 2)
+                current_debt = previous_debt
                 if payload.payment_method == "credito":
-                    curr_debt = float(client_obj.debt or 0.0)
                     cred_limit = float(client_obj.credit_limit or 0.0)
-                    new_debt = round(curr_debt + total, 2)
+                    new_debt = round(previous_debt + total, 2)
                     if cred_limit > 0 and new_debt > cred_limit:
                         raise HTTPException(
                             status_code=400,
-                            detail=f"Límite de crédito excedido para {client_obj.name} (Límite: ${cred_limit:.2f}, Saldo actual: ${curr_debt:.2f})"
+                            detail=f"Límite de crédito excedido para {client_obj.name} (Límite: ${cred_limit:.2f}, Saldo actual: ${previous_debt:.2f})"
                         )
                     client_obj.debt = new_debt
+                    current_debt = new_debt
                 earned_pts = int(total // 20)
                 client_obj.points = int(client_obj.points or 0) + earned_pts
 
@@ -969,6 +969,8 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
             "status": sale.status,
             "created_at": created_iso,
             "delivery_folio": delivery_created.folio if delivery_created else None,
+            "previous_debt": previous_debt if payload.payment_method == "credito" else None,
+            "current_debt": current_debt if payload.payment_method == "credito" else None,
             "items": [
                 {
                     "product_name": i.product_name,
