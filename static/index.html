@@ -540,8 +540,7 @@
             <tr>
               <th class="p-3">Producto / SKU</th>
               <th class="p-3">Categoría</th>
-              <th class="p-3 text-right">Menudeo</th>
-              <th class="p-3 text-right">Mayoreo</th>
+              <th class="p-3 text-right">Precio Venta</th>
               <th class="p-3 text-right">Costo</th>
               <th class="p-3 text-right">Existencia</th>
               <th class="p-3 text-center">Acciones</th>
@@ -921,19 +920,15 @@
             </select>
           </div>
           <div>
-            <label class="block font-bold mb-1">Precio Menudeo:</label>
+            <label class="block font-bold mb-1">Precio Venta ($):</label>
             <input type="number" step="0.50" id="prod-retail" required class="w-full border border-slate-300 rounded-lg p-2 font-bold" />
           </div>
-          <div>
-            <label class="block font-bold mb-1">Precio Mayoreo:</label>
-            <input type="number" step="0.50" id="prod-wholesale" required class="w-full border border-slate-300 rounded-lg p-2 font-bold" />
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block font-bold mb-1">Costo ($):</label>
             <input type="number" step="0.50" id="prod-cost" value="0" class="w-full border border-slate-300 rounded-lg p-2" />
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block font-bold mb-1">Stock Actual:</label>
             <input type="number" step="0.005" id="prod-stock" value="10" class="w-full border border-slate-300 rounded-lg p-2 font-bold" />
@@ -2482,9 +2477,8 @@
               </div>
             </td>
             <td class="p-3 font-semibold">${p.category}</td>
-            <td class="p-3 text-right font-mono font-bold">$${Number(p.price_retail).toFixed(2)}</td>
-            <td class="p-3 text-right font-mono text-slate-500">$${Number(p.price_wholesale).toFixed(2)}</td>
-            <td class="p-3 text-right font-mono text-slate-400">$${Number(p.cost).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono font-bold text-slate-900">$${Number(p.price_retail).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono text-slate-500">$${Number(p.cost).toFixed(2)}</td>
             <td class="p-3 text-right">
               <span class="px-2 py-0.5 rounded font-black ${stockClass}">${formatStockQty(stockNum)} ${p.unit}</span>
             </td>
@@ -2512,7 +2506,6 @@
           document.getElementById('prod-name').value = p.name;
           document.getElementById('prod-unit').value = p.unit;
           document.getElementById('prod-retail').value = p.price_retail;
-          document.getElementById('prod-wholesale').value = p.price_wholesale;
           document.getElementById('prod-cost').value = p.cost;
           document.getElementById('prod-stock').value = formatStockQty(p.stock);
           document.getElementById('prod-min-stock').value = p.min_stock;
@@ -2545,13 +2538,14 @@
     document.getElementById('product-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = document.getElementById('prod-id').value;
+      const salePrice = parseFloat(document.getElementById('prod-retail').value) || 0;
       const payload = {
         sku: document.getElementById('prod-sku').value.trim().toUpperCase(),
         category: document.getElementById('prod-category').value,
         name: document.getElementById('prod-name').value.trim(),
         unit: document.getElementById('prod-unit').value,
-        price_retail: parseFloat(document.getElementById('prod-retail').value) || 0,
-        price_wholesale: parseFloat(document.getElementById('prod-wholesale').value) || 0,
+        price_retail: salePrice,
+        price_wholesale: salePrice,
         cost: parseFloat(document.getElementById('prod-cost').value) || 0,
         stock: parseFloat(document.getElementById('prod-stock').value) || 0,
         min_stock: parseFloat(document.getElementById('prod-min-stock').value) || 5,
