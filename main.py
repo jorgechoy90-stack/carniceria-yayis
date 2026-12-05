@@ -542,7 +542,7 @@ seed_initial_data()
 # ==============================================================================
 # APLICACIÓN FASTAPI Y ENDPOINTS REST
 # ==============================================================================
-app = FastAPI(title="Carnicería Yayis - ERP & POS", version="3.1.0")
+app = FastAPI(title="Carnicería Yayis - ERP & POS", version="3.2.0")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -888,19 +888,20 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
     db.add(sale)
 
     delivery_created = None
-    if payload.is_delivery and payload.delivery_info:
+    if payload.is_delivery:
         d_folio = f"ENV-{uuid.uuid4().hex[:4].upper()}"
+        d_info = payload.delivery_info
         delivery_created = Delivery(
             folio=d_folio,
             sale_folio=folio,
             client_name=sale.client_name,
-            phone=payload.delivery_info.phone or (client_obj.phone if client_obj else ""),
-            address=payload.delivery_info.address,
-            reference=payload.delivery_info.reference or "",
+            phone=(d_info.phone if d_info else "") or (client_obj.phone if client_obj else ""),
+            address=(d_info.address if d_info and d_info.address else "") or (client_obj.address if client_obj and client_obj.address else "Domicilio registrado del cliente"),
+            reference=(d_info.reference if d_info else "") or "",
             items_summary=", ".join(summary_parts),
             total=total,
-            payment_status=payload.delivery_info.payment_status or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
-            driver_name=payload.delivery_info.driver_name or "Por asignar",
+            payment_status=(d_info.payment_status if d_info and d_info.payment_status else None) or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
+            driver_name=(d_info.driver_name if d_info and d_info.driver_name else None) or "Por asignar",
             status="Pendiente",
         )
         db.add(delivery_created)
@@ -923,6 +924,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
         "cashier_name": sale.cashier_name,
         "status": sale.status,
         "created_at": sale.created_at.isoformat(),
+        "delivery_folio": delivery_created.folio if delivery_created else None,
         "items": [
             {
                 "product_name": i.product_name,
