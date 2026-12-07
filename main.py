@@ -723,11 +723,25 @@ def update_product(product_id: int, payload: ProductSchema, current_user: User =
         prod = db.query(Product).filter(Product.id == product_id).first()
         if not prod:
             raise HTTPException(status_code=404, detail="Producto no encontrado")
-        data_dict = payload.model_dump()
-        data_dict["sku"] = payload.sku.strip().upper()
-        data_dict["image_url"] = data_dict.get("image_url") or ""
-        for k, v in data_dict.items():
-            setattr(prod, k, v)
+        sku_clean = payload.sku.strip().upper()
+        conflict = db.query(Product).filter(Product.sku == sku_clean, Product.id != product_id).first()
+        if conflict:
+            if not conflict.active:
+                conflict.sku = f"{conflict.sku}-DEL-{conflict.id}"
+                db.flush()
+            else:
+                raise HTTPException(status_code=400, detail=f"El código SKU {sku_clean} ya pertenece a otro producto ({conflict.name})")
+        prod.sku = sku_clean
+        prod.name = payload.name.strip()
+        prod.category = payload.category.strip()
+        prod.unit = payload.unit.strip() or "kg"
+        prod.price_retail = round(float(payload.price_retail or 0.0), 2)
+        prod.price_wholesale = round(float(payload.price_wholesale or payload.price_retail or 0.0), 2)
+        prod.cost = round(float(payload.cost or 0.0), 2)
+        prod.stock = round(float(payload.stock or 0.0), 3)
+        prod.min_stock = round(float(payload.min_stock or 0.0), 3)
+        prod.image_url = (payload.image_url or "").strip()
+        prod.active = True
         db.commit()
         db.refresh(prod)
         log_audit(db, current_user.username, "EDITAR_PRODUCTO", f"{prod.sku} - {prod.name}")
@@ -742,37 +756,23 @@ def update_product(product_id: int, payload: ProductSchema, current_user: User =
 
 @app.delete("/api/products/{product_id}")
 def delete_product(product_id: int, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    prod = db.query(Product).filter(Product.id == product_id).first()
-    if not prod:
-        raise HTTPException(status_code=404, detail="Producto no encontrado")
-    prod.active = False
-    db.commit()
-    log_audit(db, current_user.username, "ELIMINAR_PRODUCTO", f"{prod.sku} - {prod.name}")
-    return {"status": "deleted"}
-
-
-# ------------------------------------------------------------------------------
-# CLIENTES, CUMPLEAÑOS Y CUENTAS FIADAS (CRM)
-# ------------------------------------------------------------------------------
-@app.get("/api/clients")
-def list_clients(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Client).order_by(Client.name).all()
-
-
-@app.post("/api/clients")
-def create_client(payload: ClientSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
     try:
-        client = Client(**payload.model_dump())
-        db.add(client)
+        prod = db.query(Product).filter(Product.id == product_id).first()
+        if not prod:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+        prod_sku = prod.sku
+        prod_name = prod.name
+        prod.active = False
+        prod.sku = f"{prod.sku}-DEL-{prod.id}"
         db.commit()
-        db.refresh(client)
-        log_audit(db, current_user.username, "CREAR_CLIENTE", f"{client.name} (Alias: {client.alias})")
-        return client
+        log_audit(db, current_user.username, "ELIMINAR_PRODUCTO", f"{prod_sku} - {prod_name}")
+        return {"status": "deleted"}
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error en base de datos al guardar cliente: {str(exc)}")
-
-
+        raise HTTPException(status_code=500, detail=f"Error en base de datos al eliminar producto: {str(exc)}")
 @app.put("/api/clients/{client_id}")
 def update_client(client_id: int, payload: ClientSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
     try:
