@@ -773,6 +773,38 @@ def delete_product(product_id: int, current_user: User = Depends(require_admin),
     except Exception as exc:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Error en base de datos al eliminar producto: {str(exc)}")
+
+
+# ------------------------------------------------------------------------------
+# CLIENTES Y LEALTAD (CRM)
+# ------------------------------------------------------------------------------
+@app.get("/api/clients")
+def list_clients(current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    return db.query(Client).order_by(Client.name.asc()).all()
+
+
+@app.post("/api/clients")
+def create_client(payload: ClientSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
+    try:
+        if DATABASE_URL:
+            try:
+                db.execute(text("SELECT setval(pg_get_serial_sequence('clients', 'id'), COALESCE((SELECT MAX(id) FROM clients), 0) + 1, false)"))
+            except Exception:
+                pass
+        client = Client(**payload.model_dump())
+        db.add(client)
+        db.commit()
+        db.refresh(client)
+        log_audit(db, current_user.username, "CREAR_CLIENTE", f"Cliente {client.name}")
+        return client
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error en base de datos al crear cliente: {str(exc)}")
+
+
 @app.put("/api/clients/{client_id}")
 def update_client(client_id: int, payload: ClientSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
     try:
