@@ -938,7 +938,7 @@
           </div>
           <div>
             <label class="block font-bold mb-1">Categoría:</label>
-            <select id="prod-category" class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+            <select id="prod-category" onchange="onProductCategoryChange()" class="w-full border border-slate-300 rounded-lg p-2 bg-white">
               <option value="Res">Res</option>
               <option value="Cerdo">Cerdo</option>
               <option value="Pollo">Pollo</option>
@@ -2626,34 +2626,68 @@
       tbody.innerHTML = filtered.map(p => {
         const stockNum = Number(p.stock || 0);
         const minStockNum = Number(p.min_stock || 0);
+        const isLow = stockNum <= minStockNum;
         const isOut = stockNum <= 0;
-        const isLow = !isOut && stockNum <= minStockNum;
-        const stockClass = isOut ? 'bg-red-100 text-red-700' : isLow ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700';
+        const img = p.image_url || 'https://placehold.co/80x80/f1f5f9/64748b?text=Corte';
+
         return `
-          <tr class="hover:bg-slate-50">
+          <tr class="hover:bg-slate-50 ${isOut ? 'bg-red-50/40' : isLow ? 'bg-amber-50/40' : ''}">
             <td class="p-3">
               <div class="flex items-center gap-2.5">
-                <img src="${p.image_url || 'https://placehold.co/80x80/f1f5f9/64748b?text=SKU'}" onerror="this.src='https://placehold.co/80x80/f1f5f9/64748b?text=SKU'" class="w-9 h-9 rounded-lg object-cover border" />
+                <img src="${img}" onerror="this.src='https://placehold.co/80x80/f1f5f9/64748b?text=Corte'" alt="${p.name}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0" />
                 <div>
                   <p class="font-bold text-slate-800">${p.name}</p>
-                  <p class="text-[10px] font-mono text-slate-400">${p.sku}</p>
+                  <span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${p.sku}</span>
                 </div>
               </div>
             </td>
-            <td class="p-3 font-semibold">${p.category}</td>
-            <td class="p-3 text-right font-mono font-bold text-slate-900">$${Number(p.price_retail).toFixed(2)}</td>
-            <td class="p-3 text-right font-mono text-slate-500">$${Number(p.cost).toFixed(2)}</td>
-            <td class="p-3 text-right">
-              <span class="px-2 py-0.5 rounded font-black ${stockClass}">${formatStockQty(stockNum)} ${p.unit}</span>
+            <td class="p-3 font-semibold text-slate-600">${p.category}</td>
+            <td class="p-3 text-right font-mono font-black text-brand-700">$${Number(p.price_retail || 0).toFixed(2)} <span class="text-[10px] font-normal text-slate-400">/ ${p.unit}</span></td>
+            <td class="p-3 text-right font-mono text-slate-500">$${Number(p.cost || 0).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono font-bold ${isOut ? 'text-red-600' : isLow ? 'text-amber-600' : 'text-emerald-700'}">
+              ${formatStockQty(stockNum)} ${p.unit}
+              ${isOut ? '<span class="block text-[9px] uppercase text-red-600">Agotado</span>' : isLow ? '<span class="block text-[9px] uppercase text-amber-600">Stock bajo</span>' : ''}
             </td>
             <td class="p-3 text-center whitespace-nowrap space-x-1">
-              <button type="button" onclick="quickAddStock(${p.id})" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-2 py-1 rounded font-bold text-[11px]" title="Sumar entrada">+ Stock</button>
-              <button type="button" onclick="openProductModal(${p.id})" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1 rounded text-[11px]"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="deleteProduct(${p.id})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-[11px]"><i class="fa-solid fa-trash"></i></button>
+              <button type="button" onclick="openProductModal(${p.id})" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2.5 py-1 rounded text-[11px] font-bold" title="Editar producto">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button type="button" onclick="deleteProduct(${p.id})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1 rounded text-[11px] font-bold" title="Eliminar producto">
+                <i class="fa-solid fa-trash"></i>
+              </button>
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function generateNextSku(category) {
+      const prefixMap = {
+        Res: 'RES',
+        Cerdo: 'CER',
+        Pollo: 'POL',
+        Procesados: 'PRO',
+        Abarrotes: 'ABA',
+      };
+      const prefix = prefixMap[category] || (category || 'PRD').slice(0, 3).toUpperCase();
+      let maxNum = 0;
+      const regex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+      STATE.products.forEach(p => {
+        const match = (p.sku || '').trim().match(regex);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxNum) maxNum = num;
+        }
+      });
+      return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function onProductCategoryChange() {
+      const id = document.getElementById('prod-id').value;
+      if (!id) {
+        const cat = document.getElementById('prod-category').value;
+        document.getElementById('prod-sku').value = generateNextSku(cat);
+      }
     }
 
     function openProductModal(prodId = null) {
@@ -2675,6 +2709,9 @@
           document.getElementById('prod-min-stock').value = p.min_stock;
           document.getElementById('prod-image-url').value = p.image_url || '';
         }
+      } else {
+        const defaultCat = document.getElementById('prod-category').value || 'Res';
+        document.getElementById('prod-sku').value = generateNextSku(defaultCat);
       }
       document.getElementById('product-modal').classList.remove('hidden');
     }
