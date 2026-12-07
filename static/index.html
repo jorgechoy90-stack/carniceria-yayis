@@ -878,6 +878,7 @@
     let currentUser = null;
     let productsList = [];
     let clientsList = [];
+    let reportSalesCache = [];
     let selectedPosCategory = 'Todos';
     let selectedPosClient = null;
     let cart = [];
@@ -1977,6 +1978,7 @@
           headers: apiHeaders(false),
         });
         const rep = await parseApiResponse(res);
+        reportSalesCache = rep.sales || [];
 
         document.getElementById('rep-kpi-sales').innerHTML = formatMoney(rep.summary.total_sales);
         document.getElementById('rep-kpi-expenses').innerHTML = formatMoney(rep.summary.total_expenses);
@@ -2010,13 +2012,16 @@
                     <div class="font-bold text-slate-900">${s.folio} · ${s.client_name}</div>
                     <div class="text-[11px] text-slate-500">${formatDateTime(s.created_at)} · ${s.payment_method.toUpperCase()}</div>
                   </div>
-                  <div class="text-right">
+                  <div class="text-right space-y-1">
                     <div class="font-extrabold ${s.status === 'cancelada' ? 'line-through text-red-600' : 'text-slate-900'}">${formatMoney(s.total)}</div>
-                    ${
-                      s.status !== 'cancelada'
-                        ? `<button onclick="cancelSale(${s.id}, '${s.folio}')" class="text-[11px] font-bold text-red-700 hover:underline">Cancelar</button>`
-                        : `<span class="text-[10px] font-bold text-red-600">CANCELADO</span>`
-                    }
+                    <div class="flex items-center justify-end gap-2">
+                      <button onclick="reprintReportTicket(${s.id})" class="text-[11px] font-bold text-slate-700 hover:text-slate-950 hover:underline">🖨️ Reimprimir</button>
+                      ${
+                        s.status !== 'cancelada'
+                          ? `<button onclick="cancelSale(${s.id}, '${s.folio}')" class="text-[11px] font-bold text-red-700 hover:underline">Cancelar</button>`
+                          : `<span class="text-[10px] font-bold text-red-600">CANCELADO</span>`
+                      }
+                    </div>
                   </div>
                 </div>
               `
@@ -2026,6 +2031,12 @@
       } catch (err) {
         showToast(err.message, 'error');
       }
+    }
+
+    function reprintReportTicket(saleId) {
+      const sale = reportSalesCache.find((s) => s.id === saleId);
+      if (!sale) return showToast('No se encontró el detalle del ticket', 'warn');
+      showSaleTicketModal(sale);
     }
 
     async function cancelSale(saleId, folio) {
