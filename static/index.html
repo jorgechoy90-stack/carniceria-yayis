@@ -1560,7 +1560,7 @@
           <button type="button" onclick="handlePosProductClick(${p.id})"
             class="text-left bg-white rounded-xl border ${isOut ? 'border-red-300 opacity-65 cursor-not-allowed' : isLow ? 'border-amber-300 hover:border-brand-500 cursor-pointer' : 'border-slate-200 hover:border-brand-500 cursor-pointer'} overflow-hidden shadow-xs hover:shadow-md transition flex flex-col">
             <div class="relative h-24 w-full bg-slate-100">
-              <img src="${img}" onerror="this.src='https://placehold.co/300x180/f1f5f9/64748b?text=Corte'" alt="${p.name}" class="w-full h-full object-cover" />
+              <img src="${img}" loading="lazy" decoding="async" onerror="this.src='https://placehold.co/300x180/f1f5f9/64748b?text=Corte'" alt="${p.name}" class="w-full h-full object-cover" />
               <div class="absolute top-1.5 right-1.5">${stockBadge}</div>
               <span class="absolute bottom-1.5 left-1.5 bg-white/90 text-slate-700 text-[9px] font-bold px-1.5 py-0.5 rounded">${p.sku}</span>
             </div>
@@ -2643,7 +2643,7 @@
           <tr class="hover:bg-slate-50 ${isOut ? 'bg-red-50/40' : isLow ? 'bg-amber-50/40' : ''}">
             <td class="p-3">
               <div class="flex items-center gap-2.5">
-                <img src="${img}" onerror="this.src='https://placehold.co/80x80/f1f5f9/64748b?text=Corte'" alt="${p.name}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0" />
+                <img src="${img}" loading="lazy" decoding="async" onerror="this.src='https://placehold.co/80x80/f1f5f9/64748b?text=Corte'" alt="${p.name}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0" />
                 <div>
                   <p class="font-bold text-slate-800">${p.name}</p>
                   <span class="text-[10px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${p.sku}</span>
@@ -2690,47 +2690,47 @@
       });
       return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
     }
-
-    function onProductCategoryChange() {
-      const id = document.getElementById('prod-id').value;
-      if (!id) {
-        const cat = document.getElementById('prod-category').value;
-        document.getElementById('prod-sku').value = generateNextSku(cat);
-      }
-    }
-
-    function openProductModal(prodId = null) {
-      const form = document.getElementById('product-form');
-      form.reset();
-      document.getElementById('prod-id').value = prodId || '';
-      document.getElementById('product-modal-title').textContent = prodId ? 'Editar Producto' : 'Nuevo Producto';
-
-      if (prodId) {
-        const p = STATE.products.find(item => item.id === prodId);
-        if (p) {
-          document.getElementById('prod-sku').value = p.sku;
-          document.getElementById('prod-category').value = p.category;
-          document.getElementById('prod-name').value = p.name;
-          document.getElementById('prod-unit').value = p.unit;
-          document.getElementById('prod-retail').value = p.price_retail;
-          document.getElementById('prod-cost').value = p.cost;
-          document.getElementById('prod-stock').value = formatStockQty(p.stock);
-          document.getElementById('prod-min-stock').value = p.min_stock;
-          document.getElementById('prod-image-url').value = p.image_url || '';
-        }
-      } else {
-        const defaultCat = document.getElementById('prod-category').value || 'Res';
-        document.getElementById('prod-sku').value = generateNextSku(defaultCat);
-      }
-      document.getElementById('product-modal').classList.remove('hidden');
+    function compressImageFile(file, maxSize = 420, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSize || h > maxSize) {
+              if (w > h) {
+                h = Math.round((h * maxSize) / w);
+                w = maxSize;
+              } else {
+                w = Math.round((w * maxSize) / h);
+                h = maxSize;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            canvas.toBlob((blob) => {
+              resolve(blob ? new File([blob], 'producto.jpg', { type: 'image/jpeg' }) : file);
+            }, 'image/jpeg', quality);
+          };
+          img.onerror = () => resolve(file);
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+      });
     }
 
     async function handleProductImageUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
-      const formData = new FormData();
-      formData.append('file', file);
       try {
+        const optimizedFile = await compressImageFile(file);
+        const formData = new FormData();
+        formData.append('file', optimizedFile);
         const res = await fetch('/api/upload-image', {
           method: 'POST',
           headers: { Authorization: `Bearer ${STATE.token}` },
@@ -2738,7 +2738,7 @@
         });
         const data = await parseApiResponse(res, 'Error al subir imagen');
         document.getElementById('prod-image-url').value = data.image_url;
-        showToast('Imagen cargada correctamente');
+        showToast('Imagen optimizada y cargada correctamente');
       } catch (err) {
         showToast(err.message, 'error');
       }
