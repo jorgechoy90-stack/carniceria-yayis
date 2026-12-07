@@ -269,7 +269,14 @@ def auto_sync_all_columns():
             "UPDATE users SET active = TRUE WHERE active IS NULL",
             "UPDATE sales SET status = 'completada' WHERE status IS NULL OR status = ''",
             "ALTER TABLE sales ALTER COLUMN client_id DROP NOT NULL",
-        # Quitar restricciones NOT NULL heredadas en columnas no primarias de sales/sale_items/deliveries/products
+        ]:
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text(extra_sql))
+            except Exception:
+                pass
+
+        # Quitar restricciones NOT NULL heredadas en columnas no primarias
         try:
             with engine.begin() as conn:
                 rows = conn.execute(text("""
@@ -285,7 +292,7 @@ def auto_sync_all_columns():
                         conn.execute(text(f"ALTER TABLE {t_name} ALTER COLUMN {c_name} DROP NOT NULL"))
                     except Exception:
                         pass
-                # Sincronizar secuencias autoincrementales en PostgreSQL por si se importaron registros
+                # Sincronizar secuencias autoincrementales en PostgreSQL
                 for seq_table in ('products', 'clients', 'sales', 'sale_items', 'deliveries', 'expenses', 'mermas', 'users'):
                     try:
                         conn.execute(text(f"""
