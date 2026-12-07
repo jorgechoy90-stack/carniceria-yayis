@@ -2,16 +2,16 @@ import os
 import json
 import uuid
 import base64
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel
+# Zona horaria local de México (UTC-6) para evitar desfases con servidores en UTC (Render)
+MX_TZ = timezone(timedelta(hours=-6))
+
+
+def now_mx() -> datetime:
+    """Devuelve la fecha y hora local actual de México (naive para compatibilidad con DB)."""
+    return datetime.now(MX_TZ).replace(tzinfo=None)
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -134,7 +134,7 @@ class Sale(Base):
     cancel_reason = Column(String, default="")
     cancelled_by = Column(String, default="")
     cancelled_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=now_mx)
 
     items = relationship("SaleItem", back_populates="sale", cascade="all, delete-orphan")
 
@@ -167,7 +167,7 @@ class Delivery(Base):
     payment_status = Column(String, default="Cobrar al entregar")
     driver_name = Column(String, default="Por asignar")
     status = Column(String, default="Pendiente")
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=now_mx)
     transit_at = Column(DateTime, nullable=True)
     delivered_at = Column(DateTime, nullable=True)
 
@@ -179,7 +179,7 @@ class Expense(Base):
     category = Column(String, default="Insumos")
     amount = Column(Float, nullable=False)
     created_by = Column(String, default="")
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=now_mx)
 
 
 class Merma(Base):
@@ -191,7 +191,7 @@ class Merma(Base):
     reason = Column(String, default="Hueso / Recorte")
     cost_loss = Column(Float, default=0.0)
     created_by = Column(String, default="")
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=now_mx)
 
 
 class CashOpening(Base):
@@ -201,7 +201,7 @@ class CashOpening(Base):
     initial_fund = Column(Float, default=0.0)
     notes = Column(String, default="")
     opened_by = Column(String, default="")
-    opened_at = Column(DateTime, default=datetime.now)
+    opened_at = Column(DateTime, default=now_mx)
 
 
 class CashClosing(Base):
@@ -217,7 +217,7 @@ class CashClosing(Base):
     declared_cash = Column(Float, default=0.0)
     difference = Column(Float, default=0.0)
     closed_by = Column(String, default="")
-    closed_at = Column(DateTime, default=datetime.now)
+    closed_at = Column(DateTime, default=now_mx)
 
 
 class AuditLog(Base):
@@ -226,7 +226,7 @@ class AuditLog(Base):
     username = Column(String)
     action = Column(String)
     details = Column(Text)
-    created_at = Column(DateTime, default=datetime.now)
+    created_at = Column(DateTime, default=now_mx)
 
 
 Base.metadata.create_all(bind=engine)
@@ -501,7 +501,7 @@ def parse_date_safe(date_str: str) -> date:
     try:
         return datetime.strptime(date_str[:10], "%Y-%m-%d").date()
     except Exception:
-        return datetime.now().date()
+        return now_mx().date()
 
 
 # ==============================================================================
@@ -536,7 +536,7 @@ def seed_initial_data():
         if db.query(Client).count() == 0:
             clients = [
                 Client(name="Taquería El Pastorcito", alias="Taquería Don Pepe", phone="9611234567", address="Av. Central #412", birthday="1985-06-15", credit_limit=5000.0, debt=1250.0, points=180, notes="Cliente mayorista"),
-                Client(name="Sra. Rosa María Hernández", alias="Doña Rosita", phone="9619876543", address="Calle 5a Poniente #118", birthday=datetime.now().strftime("%Y-%m-%d"), credit_limit=1500.0, debt=0.0, points=95, notes="Compra semanal"),
+                Client(name="Sra. Rosa María Hernández", alias="Doña Rosita", phone="9619876543", address="Calle 5a Poniente #118", birthday=now_mx().strftime("%Y-%m-%d"), credit_limit=1500.0, debt=0.0, points=95, notes="Compra semanal"),
             ]
             db.add_all(clients)
             db.commit()
@@ -931,7 +931,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
         raise HTTPException(status_code=400, detail="El ticket no tiene productos")
 
     try:
-        folio = f"YAY-{datetime.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+        folio = f"YAY-{now_mx().strftime('%y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
         subtotal = 0.0
         sale_items_objs = []
         summary_parts = []
@@ -1004,7 +1004,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
             status="completada",
             cancel_reason="",
             cancelled_by="",
-            created_at=datetime.now(),
+            created_at=now_mx(),
         )
         db.add(sale)
         db.flush()
@@ -1029,7 +1029,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
                 payment_status=(d_info.payment_status if d_info and d_info.payment_status else None) or ("Cobrar al entregar" if payload.payment_method == "efectivo" else "Pagado"),
                 driver_name=(d_info.driver_name if d_info and d_info.driver_name else None) or "Por asignar",
                 status="Pendiente",
-                created_at=datetime.now(),
+                created_at=now_mx(),
             )
             db.add(delivery_created)
 
@@ -1038,7 +1038,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
         invalidate_products_cache()
         log_audit(db, current_user.username, "VENTA", f"Folio {sale.folio} | Total ${sale.total:.2f} | {sale.payment_method}")
 
-        created_iso = sale.created_at.isoformat() if sale.created_at else datetime.now().isoformat()
+        created_iso = sale.created_at.isoformat() if sale.created_at else now_mx().isoformat()
         return {
             "id": sale.id,
             "folio": sale.folio,
@@ -1096,7 +1096,7 @@ def cancel_sale(sale_id: int, payload: SaleCancelSchema, current_user: User = De
     sale.status = "cancelada"
     sale.cancel_reason = payload.reason.strip() or "Cancelado por administrador"
     sale.cancelled_by = current_user.full_name
-    sale.cancelled_at = datetime.now()
+    sale.cancelled_at = now_mx()
 
     db.commit()
     invalidate_products_cache()
@@ -1177,7 +1177,7 @@ def update_delivery_status(delivery_id: int, payload: DeliveryStatusSchema, curr
     if not d:
         raise HTTPException(status_code=404, detail="Envío no encontrado")
 
-    now = datetime.now()
+    now = now_mx()
     d.status = payload.status
     if payload.driver_name:
         d.driver_name = payload.driver_name
@@ -1206,12 +1206,12 @@ def list_expenses(current_user: User = Depends(require_pos_or_admin), db: Sessio
 
 @app.post("/api/expenses")
 def create_expense(payload: ExpenseSchema, current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
-    exp_dt = datetime.now()
+    exp_dt = now_mx()
     if payload.created_at:
         try:
             exp_dt = datetime.fromisoformat(payload.created_at)
         except Exception:
-            exp_dt = datetime.now()
+            exp_dt = now_mx()
 
     exp = Expense(
         concept=payload.concept,
@@ -1285,7 +1285,7 @@ def get_cash_register(
     current_user: User = Depends(require_pos_or_admin),
     db: Session = Depends(get_db),
 ):
-    start_d = parse_date_safe(date_str) if date_str else datetime.now().date()
+    start_d = parse_date_safe(date_str) if date_str else now_mx().date()
     end_d = parse_date_safe(end_date_str) if end_date_str else start_d
     if end_d < start_d:
         start_d, end_d = end_d, start_d
@@ -1387,7 +1387,7 @@ def executive_report(
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    start_d = parse_date_safe(start_date) if start_date else datetime.now().date()
+    start_d = parse_date_safe(start_date) if start_date else now_mx().date()
     end_d = parse_date_safe(end_date) if end_date else start_d
     start_dt = datetime.combine(start_d, datetime.min.time())
     end_dt = datetime.combine(end_d, datetime.max.time())
