@@ -47,11 +47,26 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .money-val {
-      direction: ltr;
-      unicode-bidi: isolate;
-      display: inline-flex;
-      align-items: baseline;
+    .money-val,
+    #cart-subtotal,
+    #cart-discount-label,
+    #cart-total,
+    #cart-change,
+    #total-debt-label,
+    #cash-sales-efectivo,
+    #cash-sales-transfer,
+    #cash-sales-credit,
+    #cash-expenses-total,
+    #cash-expected-total,
+    #cash-diff-display,
+    #rep-sales-total,
+    #rep-expenses-mermas,
+    #rep-net-profit,
+    #weight-calc-total,
+    #debt-current-amount {
+      direction: ltr !important;
+      unicode-bidi: isolate !important;
+      display: inline-block;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
@@ -279,7 +294,7 @@
           <div class="p-3 border-t border-slate-200 bg-slate-50 rounded-b-xl space-y-2 shrink-0">
             <div class="flex items-center justify-between text-xs text-slate-600">
               <span>Subtotal:</span>
-              <span id="cart-subtotal" class="font-bold">$0.00</span>
+              <span id="cart-subtotal" class="font-bold">&#8206;$0.00</span>
             </div>
             <div class="flex items-center justify-between text-xs text-slate-600">
               <div class="flex items-center gap-1">
@@ -287,11 +302,11 @@
                 <input type="number" id="cart-discount" value="0" min="0" step="1" oninput="renderCart()"
                   class="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-right text-xs font-bold bg-white" />
               </div>
-              <span id="cart-discount-label" class="text-emerald-600 font-semibold">-$0.00</span>
+              <span id="cart-discount-label" class="text-emerald-600 font-semibold">-&#8206;$0.00</span>
             </div>
             <div class="flex items-center justify-between text-xl font-black text-slate-900 pt-1 border-t border-slate-200">
               <span>TOTAL:</span>
-              <span id="cart-total" class="text-brand-700">$0.00</span>
+              <span id="cart-total" class="text-brand-700">&#8206;$0.00</span>
             </div>
 
             <!-- Método de Pago -->
@@ -314,7 +329,7 @@
               </div>
               <div class="text-right shrink-0">
                 <span class="text-[10px] uppercase text-slate-400 block">Cambio</span>
-                <span id="cart-change" class="money-val text-sm font-black text-emerald-600">$0.00</span>
+                <span id="cart-change" class="money-val text-sm font-black text-emerald-600">&#8206;$0.00</span>
               </div>
             </div>
 
@@ -394,7 +409,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Cartera Total Fiada (Por Cobrar)</span>
-          <p id="total-debt-label" class="text-2xl font-black text-red-600 mt-1">$0.00</p>
+          <p id="total-debt-label" class="text-2xl font-black text-red-600 mt-1">&#8206;$0.00</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Clientes Registrados</span>
@@ -455,23 +470,23 @@
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-emerald-700 block">Ventas Efectivo</span>
-            <span id="cash-sales-efectivo" class="text-lg font-black text-emerald-800">$0.00</span>
+            <span id="cash-sales-efectivo" class="text-lg font-black text-emerald-800">&#8206;$0.00</span>
           </div>
           <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-blue-700 block">Transf. / Tarjeta</span>
-            <span id="cash-sales-transfer" class="text-lg font-black text-blue-800">$0.00</span>
+            <span id="cash-sales-transfer" class="text-lg font-black text-blue-800">&#8206;$0.00</span>
           </div>
           <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-amber-700 block">Ventas Fiadas</span>
-            <span id="cash-sales-credit" class="text-lg font-black text-amber-800">$0.00</span>
+            <span id="cash-sales-credit" class="text-lg font-black text-amber-800">&#8206;$0.00</span>
           </div>
           <div class="bg-red-50 border border-red-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-red-700 block">Gastos / Salidas</span>
-            <span id="cash-expenses-total" class="text-lg font-black text-red-700">$0.00</span>
+            <span id="cash-expenses-total" class="text-lg font-black text-red-700">&#8206;$0.00</span>
           </div>
           <div class="bg-slate-900 text-white p-3 rounded-xl">
             <span class="text-[11px] font-bold text-slate-300 block">Efectivo Esperado Caja</span>
-            <span id="cash-expected-total" class="text-lg font-black text-amber-400">$0.00</span>
+            <span id="cash-expected-total" class="text-lg font-black text-amber-400">&#8206;$0.00</span>
           </div>
         </div>
 
@@ -496,7 +511,7 @@
             </div>
             <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
               <span class="text-xs font-bold text-slate-600">Diferencia (Sobrante / Faltante):</span>
-              <span id="cash-diff-display" class="money-val text-base font-black text-slate-700">$0.00</span>
+              <span id="cash-diff-display" class="money-val text-base font-black text-slate-700">&#8206;$0.00</span>
             </div>
 
             <!-- Botones de Acción de Caja (Aperturar, Preliminar, Cerrar) -->
@@ -664,7 +679,15 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Ventas Netas Activas</span>
-          <p id="rep-sales-total" class="text-2xl font-black text-emerald-700 mt-1">$0.00</p>
+          <p id="rep-sales-total" class="text-2xl font-black text-emerald-700 mt-1">&#8206;$0.00</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <span class="text-xs text-slate-500 font-semibold">Gastos + Mermas</span>
+          <p id="rep-expenses-mermas" class="text-2xl font-black text-red-600 mt-1">&#8206;$0.00</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <span class="text-xs text-slate-500 font-semibold">Flujo Neto Estimado</span>
+          <p id="rep-net-profit" class="text-2xl font-black text-slate-900 mt-1">&#8206;$0.00</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Gastos + Mermas</span>
@@ -824,7 +847,7 @@
           </div>
           <div class="text-right">
             <span class="text-slate-500 block">Importe a Cobrar</span>
-            <span id="weight-calc-total" class="money-val font-black text-brand-700 text-base">$0.00</span>
+            <span id="weight-calc-total" class="money-val font-black text-brand-700 text-base">&#8206;$0.00</span>
           </div>
         </div>
 
@@ -1274,21 +1297,51 @@
       return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/\.?0+$/, '');
     }
 
+    function formatMoney(val) {
+      const n = Number(val || 0);
+      const sign = n < 0 ? '-' : '';
+      return `${sign}\u200E$${Math.abs(n).toFixed(2)}`;
+    }
+
     function todayISO() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().slice(0, 10);
     }
 
     function nowDateTimeLocalISO() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().slice(0, 16);
     }
 
     function formatDateTime(isoStr) {
-      if (!isoStr) return '';
+      if (!isoStr) return '—';
       const d = new Date(isoStr);
       if (isNaN(d.getTime())) return isoStr;
-      return d.toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+      return d.toLocaleString('es-MX', {
+        year: '2-digit',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-600' : 'bg-emerald-700';
+      el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 pointer-events-auto transition`;
+      el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
     }
 
     function apiHeaders(isJson = true) {
@@ -1298,72 +1351,99 @@
     }
 
     async function parseApiResponse(res, fallbackMsg = 'Error en el servidor') {
-      const raw = await res.text();
-      let data = {};
+      const text = await res.text();
+      let data = null;
       try {
-        data = raw ? JSON.parse(raw) : {};
-      } catch {
-        if (!res.ok) throw new Error(`${fallbackMsg} (${res.status}): ${raw.slice(0, 120)}`);
+        data = text ? JSON.parse(text) : null;
+      } catch (_) {
+        data = null;
       }
       if (!res.ok) {
-        const detail = Array.isArray(data.detail)
-          ? data.detail.map(d => d.msg).join(', ')
-          : (data.detail || fallbackMsg);
+        const detail = data?.detail
+          ? (Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(', ') : data.detail)
+          : fallbackMsg;
         throw new Error(detail);
       }
       return data;
     }
 
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const bg = type === 'error' ? 'bg-red-700' : 'bg-slate-900';
-      el.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition`;
-      el.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation text-red-300' : 'fa-circle-check text-emerald-400'}"></i><span>${message}</span>`;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tab}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.id === `nav-${tab}`;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-brand-800', active);
+        btn.classList.toggle('font-extrabold', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-brand-100', !active);
+        btn.classList.toggle('hover:bg-brand-700/80', !active);
+      });
+
+      if (tab === 'deliveries') loadDeliveries();
+      if (tab === 'crm') renderCrmClients();
+      if (tab === 'cash') {
+        loadCashSummary();
+        loadExpenses();
+      }
+      if (tab === 'inventory') {
+        renderInventoryTable();
+        loadMermas();
+        loadSuppliers();
+      }
+      if (tab === 'reports') {
+        loadExecutiveReport();
+        loadAuditLogs();
+      }
+      if (tab === 'users') loadUsers();
     }
 
-    function closeModal(id) {
-      document.getElementById(id).classList.add('hidden');
+    function applyRoleVisibility() {
+      const role = STATE.user?.role || 'cajero';
+      const isAdmin = role === 'admin';
+      const isDeliveryOnly = role === 'repartidor';
+
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.classList.toggle('hidden', !isAdmin);
+      });
+      document.querySelectorAll('.pos-only').forEach(el => {
+        el.classList.toggle('hidden', isDeliveryOnly);
+      });
+
+      document.getElementById('current-user-name').textContent = STATE.user?.full_name || STATE.user?.username || 'Usuario';
+      const roleNames = { admin: 'Administrador', cajero: 'Cajero', repartidor: 'Repartidor' };
+      document.getElementById('current-user-role').textContent = roleNames[role] || role;
+
+      switchTab(isDeliveryOnly ? 'deliveries' : 'pos');
     }
 
-    // =========================================================================
-    // AUTENTICACIÓN Y ARRANQUE
-    // =========================================================================
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const username = document.getElementById('login-username').value.trim();
-      const password = document.getElementById('login-password').value;
-      const body = new URLSearchParams({ username, password });
-
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
       try {
+        const body = new URLSearchParams();
+        body.append('username', document.getElementById('login-username').value.trim());
+        body.append('password', document.getElementById('login-password').value);
+
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body,
         });
-        const data = await parseApiResponse(res, 'Error al iniciar sesión');
+        const data = await parseApiResponse(res, 'Usuario o contraseña incorrectos');
         STATE.token = data.access_token;
         STATE.user = data.user;
         localStorage.setItem('yayis_token', STATE.token);
-        enterApp();
+        await enterApp();
       } catch (err) {
         showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
       }
     });
-
-    async function checkSession() {
-      if (!STATE.token) return;
-      try {
-        const res = await fetch('/api/auth/me', { headers: apiHeaders(false) });
-        if (!res.ok) throw new Error('Sesión expirada');
-        STATE.user = await res.json();
-        enterApp();
-      } catch {
-        logout();
-      }
-    }
 
     function logout() {
       STATE.token = null;
@@ -1373,130 +1453,92 @@
       document.getElementById('login-screen').classList.remove('hidden');
     }
 
+    async function checkSession() {
+      if (!STATE.token) return;
+      try {
+        const res = await fetch('/api/auth/me', { headers: apiHeaders(false) });
+        if (!res.ok) throw new Error('Sesión expirada');
+        STATE.user = await res.json();
+        await enterApp();
+      } catch (_) {
+        logout();
+      }
+    }
+
     async function enterApp() {
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
-      document.getElementById('current-user-name').textContent = STATE.user.full_name;
-      const roleLabels = { admin: 'Administrador / Dueño', cajero: 'Cajero Mostrador', repartidor: 'Repartidor' };
-      document.getElementById('current-user-role').textContent = roleLabels[STATE.user.role] || STATE.user.role;
-
-      const isAdmin = STATE.user.role === 'admin';
-      const isDriver = STATE.user.role === 'repartidor';
-
-      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
-      document.querySelectorAll('.pos-only').forEach(el => el.classList.toggle('hidden', isDriver));
-
       const today = todayISO();
-      document.getElementById('cash-date-input').value = today;
-      document.getElementById('cash-end-date-input').value = today;
-      document.getElementById('rep-start-date').value = today;
-      document.getElementById('rep-end-date').value = today;
-      document.getElementById('exp-datetime').value = nowDateTimeLocalISO();
+      const cashStart = document.getElementById('cash-date-input');
+      const cashEnd = document.getElementById('cash-end-date-input');
+      const repStart = document.getElementById('rep-start-date');
+      const repEnd = document.getElementById('rep-end-date');
+      const expDt = document.getElementById('exp-datetime');
+      if (cashStart && !cashStart.value) cashStart.value = today;
+      if (cashEnd && !cashEnd.value) cashEnd.value = today;
+      if (repStart && !repStart.value) repStart.value = today;
+      if (repEnd && !repEnd.value) repEnd.value = today;
+      if (expDt && !expDt.value) expDt.value = nowDateTimeLocalISO();
 
+      applyRoleVisibility();
       await Promise.all([loadProducts(), loadClients(), loadDeliveries()]);
-
-      if (isDriver) {
-        switchTab('deliveries');
-      } else {
-        switchTab('pos');
-      }
     }
 
-    function switchTab(tabName) {
-      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
-      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.remove('bg-white', 'text-brand-800', 'shadow-sm', 'font-extrabold');
-        btn.classList.add('text-brand-100', 'hover:bg-brand-700/80', 'font-bold');
-      });
-      const activeBtn = document.getElementById(`nav-${tabName}`);
-      if (activeBtn) {
-        activeBtn.classList.remove('text-brand-100', 'hover:bg-brand-700/80', 'font-bold');
-        activeBtn.classList.add('bg-white', 'text-brand-800', 'shadow-sm', 'font-extrabold');
-      }
-
-      if (tabName === 'deliveries') loadDeliveries();
-      if (tabName === 'crm') renderCrmClients();
-      if (tabName === 'cash') {
-        loadCashSummary();
-        loadExpenses();
-      }
-      if (tabName === 'inventory') {
-        renderInventoryTable();
-        loadMermas();
-        loadSuppliers();
-      }
-      if (tabName === 'reports') {
-        loadExecutiveReport();
-        loadAuditLogs();
-      }
-      if (tabName === 'users') loadUsers();
-    }
-
-    // =========================================================================
-    // MÓDULO 1: POS Y BUSCADOR DE CLIENTES POR NOMBRE O ALIAS
-    // =========================================================================
     async function loadProducts() {
       const res = await fetch('/api/products', { headers: apiHeaders(false) });
-      if (res.ok) {
-        STATE.products = await res.json();
-        renderPosProducts();
-        renderInventoryTable();
-      }
+      if (!res.ok) return;
+      STATE.products = await res.json();
+      renderPosProducts();
+      renderInventoryTable();
     }
 
     async function loadClients() {
+      if (STATE.user?.role === 'repartidor') return;
       const res = await fetch('/api/clients', { headers: apiHeaders(false) });
-      if (res.ok) {
-        STATE.clients = await res.json();
-        renderCrmClients();
-        updateBirthdayBanner();
-      }
+      if (!res.ok) return;
+      STATE.clients = await res.json();
+      renderCrmClients();
+      updateBirthdayBanner();
     }
 
     function openPosClientDropdown(showAll = false) {
       const dropdown = document.getElementById('pos-client-dropdown');
-      const input = document.getElementById('pos-client-search');
-      if (showAll && input.value === 'Mostrador / Público General') {
-        input.select();
-      }
-      renderPosClientOptions(showAll ? '' : input.value);
+      if (!dropdown) return;
       dropdown.classList.remove('hidden');
+      filterPosClientDropdown(showAll);
     }
 
-    function filterPosClientDropdown() {
-      const q = document.getElementById('pos-client-search').value;
-      document.getElementById('pos-client-id').value = '';
-      renderPosClientOptions(q);
-      document.getElementById('pos-client-dropdown').classList.remove('hidden');
-    }
-
-    function renderPosClientOptions(query) {
+    function filterPosClientDropdown(showAll = false) {
       const dropdown = document.getElementById('pos-client-dropdown');
-      const q = (query || '').trim().toLowerCase();
+      const input = document.getElementById('pos-client-search');
+      if (!dropdown || !input) return;
+
+      const rawQ = showAll ? '' : (input.value || '').trim().toLowerCase();
+      const isDefaultLabel = rawQ === 'mostrador / público general';
+      const q = isDefaultLabel ? '' : rawQ;
 
       const matches = STATE.clients.filter(c =>
+        !q ||
         (c.name || '').toLowerCase().includes(q) ||
         (c.alias || '').toLowerCase().includes(q) ||
         (c.phone || '').includes(q)
       );
 
       let html = `
-        <button type="button" onclick="selectPosClient(null, 'Mostrador / Público General')"
-          class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 flex items-center justify-between font-bold text-slate-800">
-          <span>🏪 Mostrador / Público General</span>
+        <button type="button" onclick="resetPosClientToDefault()"
+          class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 font-bold text-slate-700 flex items-center justify-between">
+          <span>Mostrador / Público General</span>
           <span class="text-[10px] text-slate-400">Por defecto</span>
         </button>
       `;
 
-      if (matches.length === 0 && q) {
-        html += `<div class="px-3 py-2 text-xs text-slate-400 italic">Sin clientes registrados con "${query}"</div>`;
+      if (!matches.length) {
+        html += `<div class="px-3 py-2.5 text-xs text-slate-400">Sin clientes registrados con ese nombre o alias</div>`;
       } else {
         html += matches.map(c => {
           const aliasBadge = c.alias ? `<span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold text-[10px] ml-1.5">Alias: ${c.alias}</span>` : '';
-          const debtBadge = c.debt > 0 ? `<span class="text-red-600 font-bold text-[10px]">Debe $${Number(c.debt).toFixed(2)}</span>` : '';
+          const debtBadge = c.debt > 0 ? `<span class="money-val text-red-600 font-bold text-[10px]">Debe ${formatMoney(c.debt)}</span>` : '';
           return `
             <button type="button" onclick="selectPosClient(${c.id}, '${c.name.replace(/'/g, "\\'")}')"
               class="w-full text-left px-3 py-2 text-xs hover:bg-brand-50 flex items-center justify-between gap-2">
@@ -1595,8 +1637,8 @@
             </div>
             <div class="p-2.5 flex-1 flex flex-col justify-between w-full">
               <h4 class="font-bold text-xs text-slate-800 leading-snug line-clamp-2">${p.name}</h4>
-              <div class="mt-2 flex items-baseline justify-start gap-1 w-full">
-                <span class="money-val text-sm font-black text-brand-700">$${Number(price).toFixed(2)}</span>
+              <div class="mt-2 flex items-baseline justify-start gap-1 w-full" dir="ltr">
+                <span class="money-val text-sm font-black text-brand-700">${formatMoney(price)}</span>
                 <span class="text-[10px] text-slate-400 font-semibold">/ ${p.unit}</span>
               </div>
             </div>
@@ -1627,7 +1669,7 @@
       const isPiece = (prod.unit || '').toLowerCase() === 'pza';
 
       document.getElementById('weight-modal-title').textContent = prod.name;
-      document.getElementById('weight-modal-price-info').textContent = `Precio ${STATE.priceTier}: $${Number(price).toFixed(2)} / ${prod.unit} (Disponible: ${formatStockQty(prod.stock)} ${prod.unit})`;
+      document.getElementById('weight-modal-price-info').textContent = `Precio ${STATE.priceTier}: ${formatMoney(price)} / ${prod.unit} (Disponible: ${formatStockQty(prod.stock)} ${prod.unit})`;
       document.getElementById('weight-modal-unit').textContent = prod.unit;
 
       const qtyInput = document.getElementById('weight-qty-input');
@@ -1716,7 +1758,7 @@
       }
 
       document.getElementById('weight-calc-qty').textContent = `${formatStockQty(qty)} ${prod.unit}`;
-      document.getElementById('weight-calc-total').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('weight-calc-total').textContent = formatMoney(total);
     }
 
     function round2(n) {
@@ -1796,10 +1838,10 @@
           <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
             <div class="flex-1 pr-2">
               <p class="font-bold text-slate-800">${item.name}</p>
-              <p class="text-[11px] text-slate-500">${formatStockQty(item.qty)} ${item.unit} × $${Number(item.unit_price).toFixed(2)}</p>
+              <p class="text-[11px] text-slate-500">${formatStockQty(item.qty)} ${item.unit} × <span class="money-val">${formatMoney(item.unit_price)}</span></p>
             </div>
             <div class="flex items-center gap-2">
-              <span class="font-black text-slate-900 text-sm">$${Number(item.subtotal).toFixed(2)}</span>
+              <span class="money-val font-black text-slate-900 text-sm">${formatMoney(item.subtotal)}</span>
               <button type="button" onclick="removeCartItem(${idx})" class="text-red-500 hover:text-red-700 p-1"><i class="fa-solid fa-trash"></i></button>
             </div>
           </div>
@@ -1810,9 +1852,9 @@
       const discount = parseFloat(document.getElementById('cart-discount').value) || 0;
       const total = round2(Math.max(0, subtotal - discount));
 
-      document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
-      document.getElementById('cart-discount-label').textContent = `-$${discount.toFixed(2)}`;
-      document.getElementById('cart-total').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('cart-subtotal').textContent = formatMoney(subtotal);
+      document.getElementById('cart-discount-label').textContent = discount > 0 ? `-${formatMoney(discount)}` : formatMoney(0);
+      document.getElementById('cart-total').textContent = formatMoney(total);
       updateChangeDisplay();
     }
 
@@ -1834,7 +1876,7 @@
       const total = round2(Math.max(0, subtotal - discount));
       const received = parseFloat(document.getElementById('cart-received').value) || 0;
       const change = Math.max(0, received - total);
-      document.getElementById('cart-change').textContent = `$${change.toFixed(2)}`;
+      document.getElementById('cart-change').textContent = formatMoney(change);
     }
 
     async function processCheckout() {
@@ -1864,7 +1906,7 @@
           return;
         }
         if (received < total) {
-          showToast(`El monto recibido ($${received.toFixed(2)}) es menor al total ($${total.toFixed(2)})`, 'error');
+          showToast(`El monto recibido (${formatMoney(received)}) es menor al total (${formatMoney(total)})`, 'error');
           document.getElementById('cart-received').focus();
           return;
         }
@@ -1949,7 +1991,7 @@
       const itemsHtml = (sale.items || []).map(i => `
         <div class="flex justify-between py-0.5">
           <span>${formatStockQty(i.qty)} ${i.unit} ${i.product_name}</span>
-          <span class="font-bold">$${Number(i.subtotal).toFixed(2)}</span>
+          <span class="money-val font-bold">${formatMoney(i.subtotal)}</span>
         </div>
       `).join('');
 
@@ -1970,20 +2012,20 @@
           ${itemsHtml}
         </div>
         <div class="space-y-0.5 text-right">
-          <p>Subtotal: $${Number(sale.subtotal || sale.total).toFixed(2)}</p>
-          ${Number(sale.discount || 0) > 0 ? `<p>Descuento: -$${Number(sale.discount).toFixed(2)}</p>` : ''}
-          <p class="text-sm font-black">TOTAL: $${Number(sale.total).toFixed(2)}</p>
+          <p>Subtotal: <span class="money-val">${formatMoney(sale.subtotal || sale.total)}</span></p>
+          ${Number(sale.discount || 0) > 0 ? `<p>Descuento: <span class="money-val">-${formatMoney(sale.discount)}</span></p>` : ''}
+          <p class="text-sm font-black">TOTAL: <span class="money-val">${formatMoney(sale.total)}</span></p>
           ${sale.payment_method === 'efectivo' ? `
-            <p>Recibido: $${Number(sale.amount_received || sale.total).toFixed(2)}</p>
-            <p>Cambio: $${Number(sale.change_given || 0).toFixed(2)}</p>
+            <p>Recibido: <span class="money-val">${formatMoney(sale.amount_received || sale.total)}</span></p>
+            <p>Cambio: <span class="money-val">${formatMoney(sale.change_given || 0)}</span></p>
           ` : ''}
         </div>
         ${sale.payment_method === 'credito' && sale.current_debt !== undefined && sale.current_debt !== null ? `
           <div class="mt-2 pt-2 border-t border-dashed border-slate-400 text-[11px] space-y-0.5 bg-slate-50 p-1.5 rounded">
             <p class="font-bold uppercase text-center text-[10px]">Estado de Cuenta Fiado</p>
-            <div class="flex justify-between"><span>Saldo Anterior:</span><span>$${Number(sale.previous_debt || 0).toFixed(2)}</span></div>
-            <div class="flex justify-between"><span>Nota Actual:</span><span>+$${Number(sale.total).toFixed(2)}</span></div>
-            <div class="flex justify-between font-black text-xs border-t border-slate-300 pt-0.5"><span>DEUDA ACTUAL:</span><span>$${Number(sale.current_debt).toFixed(2)}</span></div>
+            <div class="flex justify-between"><span>Saldo Anterior:</span><span class="money-val">${formatMoney(sale.previous_debt || 0)}</span></div>
+            <div class="flex justify-between"><span>Nota Actual:</span><span class="money-val">+${formatMoney(sale.total)}</span></div>
+            <div class="flex justify-between font-black text-xs border-t border-slate-300 pt-0.5"><span>DEUDA ACTUAL:</span><span class="money-val">${formatMoney(sale.current_debt)}</span></div>
           </div>
         ` : ''}
         <div class="text-center mt-3 pt-2 border-t border-dashed border-slate-400 text-[10px]">
@@ -2031,7 +2073,7 @@
                 <td class="p-2.5">${formatDateTime(s.created_at)}</td>
                 <td class="p-2.5 font-semibold">${s.client_name}</td>
                 <td class="p-2.5 uppercase text-[11px]">${s.payment_method}</td>
-                <td class="p-2.5 text-right font-bold ${isCancelled ? 'line-through text-red-600' : ''}">$${Number(s.total).toFixed(2)}</td>
+                <td class="p-2.5 text-right font-bold ${isCancelled ? 'line-through text-red-600' : ''}"><span class="money-val">${formatMoney(s.total)}</span></td>
                 <td class="p-2.5 text-center">
                   ${isCancelled
                     ? `<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded font-bold text-[10px]">Cancelado</span>`
@@ -2051,7 +2093,7 @@
       document.getElementById('cancel-sale-id').value = saleId;
       document.getElementById('cancel-sale-source').value = source;
       document.getElementById('cancel-sale-folio').textContent = folio;
-      document.getElementById('cancel-sale-total').textContent = `$${Number(total).toFixed(2)}`;
+      document.getElementById('cancel-sale-total').textContent = formatMoney(total);
       document.getElementById('cancel-sale-reason').value = '';
       document.getElementById('cancel-sale-modal').classList.remove('hidden');
     }
@@ -2154,7 +2196,7 @@
               </div>
               <p class="text-[11px] text-slate-600"><strong>Pedido:</strong> ${d.items_summary}</p>
               <div class="flex items-center justify-between pt-1">
-                <span class="font-black text-base text-brand-700">$${Number(d.total).toFixed(2)}</span>
+                <span class="money-val font-black text-base text-brand-700">${formatMoney(d.total)}</span>
                 <span class="px-2 py-0.5 rounded font-bold text-[10px] ${d.payment_status === 'Pagado' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">
                   ${d.payment_status}
                 </span>
@@ -2256,7 +2298,7 @@
         }
       });
 
-      document.getElementById('total-debt-label').textContent = `$${totalDebt.toFixed(2)}`;
+      document.getElementById('total-debt-label').textContent = formatMoney(totalDebt);
       document.getElementById('total-clients-count').textContent = `${STATE.clients.length} Clientes`;
       document.getElementById('birthday-today-list').textContent = todayBdays.length
         ? todayBdays.map(c => c.name).join(', ')
@@ -2281,8 +2323,8 @@
               <span class="text-[11px] text-slate-400">${c.address || ''}</span>
             </td>
             <td class="p-3">${bBadge}</td>
-            <td class="p-3 text-right font-mono">$${Number(c.credit_limit || 0).toFixed(2)}</td>
-            <td class="p-3 text-right font-mono font-black ${c.debt > 0 ? 'text-red-600' : 'text-emerald-600'}">$${Number(c.debt || 0).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono"><span class="money-val">${formatMoney(c.credit_limit || 0)}</span></td>
+            <td class="p-3 text-right font-mono font-black ${c.debt > 0 ? 'text-red-600' : 'text-emerald-600'}"><span class="money-val">${formatMoney(c.debt || 0)}</span></td>
             <td class="p-3 text-center font-bold text-brand-700">${c.points || 0} pts</td>
             <td class="p-3 text-center whitespace-nowrap space-x-1">
               ${c.debt > 0 ? `<button type="button" onclick="openDebtModal(${c.id})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded font-bold text-[11px]">Abonar</button>` : ''}
@@ -2370,7 +2412,7 @@
       if (!c) return;
       document.getElementById('debt-client-id').value = c.id;
       document.getElementById('debt-client-name').textContent = c.name;
-      document.getElementById('debt-current-amount').textContent = `$${Number(c.debt).toFixed(2)}`;
+      document.getElementById('debt-current-amount').textContent = formatMoney(c.debt);
       document.getElementById('debt-pay-amount').value = c.debt;
       document.getElementById('debt-modal').classList.remove('hidden');
     }
@@ -2425,17 +2467,17 @@
           rangeBadge.classList.add('hidden');
         }
 
-        document.getElementById('cash-sales-efectivo').textContent = `$${Number(data.total_cash_sales).toFixed(2)}`;
-        document.getElementById('cash-sales-transfer').textContent = `$${Number(data.total_transfer_sales).toFixed(2)}`;
-        document.getElementById('cash-sales-credit').textContent = `$${Number(data.total_credit_sales).toFixed(2)}`;
-        document.getElementById('cash-expenses-total').textContent = `$${Number(data.total_expenses).toFixed(2)}`;
-        document.getElementById('cash-expected-total').textContent = `$${Number(data.expected_cash).toFixed(2)}`;
+        document.getElementById('cash-sales-efectivo').textContent = formatMoney(data.total_cash_sales);
+        document.getElementById('cash-sales-transfer').textContent = formatMoney(data.total_transfer_sales);
+        document.getElementById('cash-sales-credit').textContent = formatMoney(data.total_credit_sales);
+        document.getElementById('cash-expenses-total').textContent = formatMoney(data.total_expenses);
+        document.getElementById('cash-expected-total').textContent = formatMoney(data.expected_cash);
 
         const openingBox = document.getElementById('cash-opening-status-box');
         const openingInfo = document.getElementById('cash-opening-info');
         if (data.last_opening) {
           openingBox.className = 'bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs flex items-center justify-between gap-2';
-          openingInfo.innerHTML = `<span class="text-emerald-800 font-bold"><i class="fa-solid fa-lock-open mr-1"></i>Caja Aperturada:</span> Fondo <strong>$${Number(data.last_opening.initial_fund).toFixed(2)}</strong> por ${data.last_opening.opened_by} (${formatDateTime(data.last_opening.opened_at)})`;
+          openingInfo.innerHTML = `<span class="text-emerald-800 font-bold"><i class="fa-solid fa-lock-open mr-1"></i>Caja Aperturada:</span> Fondo <strong class="money-val">${formatMoney(data.last_opening.initial_fund)}</strong> por ${data.last_opening.opened_by} (${formatDateTime(data.last_opening.opened_at)})`;
         } else {
           openingBox.className = 'bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs flex items-center justify-between gap-2';
           openingInfo.innerHTML = `<span class="text-amber-800 font-semibold"><i class="fa-solid fa-circle-info mr-1"></i>Caja sin apertura registrada hoy. Haz clic en <strong>Aperturar Caja</strong> para fijar el fondo inicial.</span>`;
@@ -2443,7 +2485,7 @@
 
         const info = document.getElementById('last-closing-info');
         if (data.last_closing) {
-          info.textContent = `Último cierre registrado: Declarado $${Number(data.last_closing.declared_cash).toFixed(2)} (Dif: $${Number(data.last_closing.difference).toFixed(2)}) por ${data.last_closing.closed_by}`;
+          info.textContent = `Último cierre registrado: Declarado ${formatMoney(data.last_closing.declared_cash)} (Dif: ${formatMoney(data.last_closing.difference)}) por ${data.last_closing.closed_by}`;
         } else {
           info.textContent = 'Aún no se ha registrado Corte Z para este periodo.';
         }
@@ -2491,13 +2533,13 @@
       const declared = parseFloat(document.getElementById('cash-declared-input').value);
       const disp = document.getElementById('cash-diff-display');
       if (isNaN(declared)) {
-        disp.textContent = '$0.00';
-        disp.className = 'text-base font-black text-slate-700';
+        disp.textContent = formatMoney(0);
+        disp.className = 'money-val text-base font-black text-slate-700';
         return;
       }
       const diff = round2(declared - STATE.lastCashMetrics.expected_cash);
-      disp.textContent = `${diff >= 0 ? '+' : ''}$${diff.toFixed(2)}`;
-      disp.className = diff < 0 ? 'text-base font-black text-red-600' : 'text-base font-black text-emerald-600';
+      disp.textContent = `${diff > 0 ? '+' : ''}${formatMoney(diff)}`;
+      disp.className = diff < 0 ? 'money-val text-base font-black text-red-600' : 'money-val text-base font-black text-emerald-600';
     }
 
     function previewPreliminaryCashCut() {
@@ -2513,14 +2555,14 @@
           <p class="text-[10px]">Periodo: ${m.date_str} al ${m.end_date_str}</p>
         </div>
         <div class="space-y-1 text-[11px]">
-          <p>Fondo Inicial: <strong>$${Number(m.initial_fund).toFixed(2)}</strong></p>
-          <p>Ventas Efectivo: <strong>$${Number(m.total_cash_sales).toFixed(2)}</strong></p>
-          <p>Ventas Transf./Tarj.: <strong>$${Number(m.total_transfer_sales).toFixed(2)}</strong></p>
-          <p>Ventas Fiadas: <strong>$${Number(m.total_credit_sales).toFixed(2)}</strong></p>
-          <p>Gastos / Salidas: <strong>-$${Number(m.total_expenses).toFixed(2)}</strong></p>
-          <p class="border-t pt-1 font-black">Esperado en Caja: $${Number(m.expected_cash).toFixed(2)}</p>
-          <p>Contado Físico: $${Number(declared).toFixed(2)}</p>
-          <p>Diferencia: $${diff.toFixed(2)}</p>
+          <p>Fondo Inicial: <strong class="money-val">${formatMoney(m.initial_fund)}</strong></p>
+          <p>Ventas Efectivo: <strong class="money-val">${formatMoney(m.total_cash_sales)}</strong></p>
+          <p>Ventas Transf./Tarj.: <strong class="money-val">${formatMoney(m.total_transfer_sales)}</strong></p>
+          <p>Ventas Fiadas: <strong class="money-val">${formatMoney(m.total_credit_sales)}</strong></p>
+          <p>Gastos / Salidas: <strong class="money-val">-${formatMoney(m.total_expenses)}</strong></p>
+          <p class="border-t pt-1 font-black">Esperado en Caja: <span class="money-val">${formatMoney(m.expected_cash)}</span></p>
+          <p>Contado Físico: <span class="money-val">${formatMoney(declared)}</span></p>
+          <p>Diferencia: <span class="money-val">${formatMoney(diff)}</span></p>
         </div>
       `;
       document.getElementById('ticket-modal').classList.remove('hidden');
@@ -2551,7 +2593,7 @@
 
     function renderClosingTicket(c) {
       const diff = Number(c.difference || 0);
-      const diffLabel = diff === 0 ? 'Cuadrado ($0.00)' : `${diff > 0 ? '+' : ''}$${diff.toFixed(2)}`;
+      const diffLabel = diff === 0 ? `Cuadrado (${formatMoney(0)})` : `${diff > 0 ? '+' : ''}${formatMoney(diff)}`;
       const container = document.getElementById('printable-ticket');
       STATE.lastTicketData = { folio: `CORTE-Z-${c.date_str}` };
       container.innerHTML = `
@@ -2566,17 +2608,17 @@
           <p><strong>Cerró Turno:</strong> ${c.closed_by || STATE.user?.full_name || 'Administrador'}</p>
         </div>
         <div class="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-2 mb-2">
-          <div class="flex justify-between"><span>Fondo Inicial:</span><strong>$${Number(c.initial_fund).toFixed(2)}</strong></div>
-          <div class="flex justify-between"><span>(+) Ventas Efectivo:</span><strong>$${Number(c.total_cash_sales).toFixed(2)}</strong></div>
-          <div class="flex justify-between"><span>(-) Gastos / Salidas:</span><strong>-$${Number(c.total_expenses).toFixed(2)}</strong></div>
-          <div class="flex justify-between border-t border-slate-300 pt-1 font-black text-xs"><span>EFECTIVO ESPERADO:</span><span>$${Number(c.expected_cash).toFixed(2)}</span></div>
-          <div class="flex justify-between font-bold"><span>EFECTIVO CONTADO:</span><span>$${Number(c.declared_cash).toFixed(2)}</span></div>
-          <div class="flex justify-between font-black"><span>DIFERENCIA:</span><span>${diffLabel}</span></div>
+          <div class="flex justify-between"><span>Fondo Inicial:</span><strong class="money-val">${formatMoney(c.initial_fund)}</strong></div>
+          <div class="flex justify-between"><span>(+) Ventas Efectivo:</span><strong class="money-val">${formatMoney(c.total_cash_sales)}</strong></div>
+          <div class="flex justify-between"><span>(-) Gastos / Salidas:</span><strong class="money-val">-${formatMoney(c.total_expenses)}</strong></div>
+          <div class="flex justify-between border-t border-slate-300 pt-1 font-black text-xs"><span>EFECTIVO ESPERADO:</span><span class="money-val">${formatMoney(c.expected_cash)}</span></div>
+          <div class="flex justify-between font-bold"><span>EFECTIVO CONTADO:</span><span class="money-val">${formatMoney(c.declared_cash)}</span></div>
+          <div class="flex justify-between font-black"><span>DIFERENCIA:</span><span class="money-val">${diffLabel}</span></div>
         </div>
         <div class="space-y-1 text-[10px] border-b border-dashed border-slate-400 pb-2 mb-2">
           <p class="font-bold uppercase text-slate-600">Otros Métodos (No entran a gaveta):</p>
-          <div class="flex justify-between"><span>Transf. / Tarjeta:</span><strong>$${Number(c.total_transfer_sales).toFixed(2)}</strong></div>
-          <div class="flex justify-between"><span>Ventas Fiadas:</span><strong>$${Number(c.total_credit_sales).toFixed(2)}</strong></div>
+          <div class="flex justify-between"><span>Transf. / Tarjeta:</span><strong class="money-val">${formatMoney(c.total_transfer_sales)}</strong></div>
+          <div class="flex justify-between"><span>Ventas Fiadas:</span><strong class="money-val">${formatMoney(c.total_credit_sales)}</strong></div>
         </div>
         <div class="text-center mt-4 pt-4 text-[10px]">
           <p>______________________________</p>
@@ -2595,7 +2637,7 @@
         <tr>
           <td class="py-1.5 text-slate-400">${formatDateTime(e.created_at)}</td>
           <td class="py-1.5 font-semibold text-slate-700">${e.concept} <span class="text-[10px] text-slate-400">(${e.category})</span></td>
-          <td class="py-1.5 text-right font-bold text-red-600">-$${Number(e.amount).toFixed(2)}</td>
+          <td class="py-1.5 text-right font-bold text-red-600"><span class="money-val">-${formatMoney(e.amount)}</span></td>
         </tr>
       `).join('');
     }
@@ -2680,8 +2722,8 @@
               </div>
             </td>
             <td class="p-3 font-semibold text-slate-600">${p.category}</td>
-            <td class="p-3 text-right font-mono font-black text-brand-700">$${Number(p.price_retail || 0).toFixed(2)} <span class="text-[10px] font-normal text-slate-400">/ ${p.unit}</span></td>
-            <td class="p-3 text-right font-mono text-slate-500">$${Number(p.cost || 0).toFixed(2)}</td>
+            <td class="p-3 text-right font-mono font-black text-brand-700"><span class="money-val">${formatMoney(p.price_retail || 0)}</span> <span class="text-[10px] font-normal text-slate-400">/ ${p.unit}</span></td>
+            <td class="p-3 text-right font-mono text-slate-500"><span class="money-val">${formatMoney(p.cost || 0)}</span></td>
             <td class="p-3 text-right font-mono font-bold ${isOut ? 'text-red-600' : isLow ? 'text-amber-600' : 'text-emerald-700'}">
               ${formatStockQty(stockNum)} ${p.unit}
               ${isOut ? '<span class="block text-[9px] uppercase text-red-600">Agotado</span>' : isLow ? '<span class="block text-[9px] uppercase text-amber-600">Stock bajo</span>' : ''}
@@ -2697,6 +2739,39 @@
           </tr>
         `;
       }).join('');
+    }
+
+    function openProductModal(productId = null) {
+      const form = document.getElementById('product-form');
+      form.reset();
+      document.getElementById('prod-id').value = productId || '';
+      document.getElementById('product-modal-title').textContent = productId ? 'Editar Producto' : 'Nuevo Producto';
+      if (productId) {
+        const p = STATE.products.find(item => item.id === productId);
+        if (p) {
+          document.getElementById('prod-sku').value = p.sku || '';
+          document.getElementById('prod-category').value = p.category || 'Res';
+          document.getElementById('prod-name').value = p.name || '';
+          document.getElementById('prod-unit').value = p.unit || 'kg';
+          document.getElementById('prod-retail').value = p.price_retail || 0;
+          document.getElementById('prod-cost').value = p.cost || 0;
+          document.getElementById('prod-stock').value = p.stock || 0;
+          document.getElementById('prod-min-stock').value = p.min_stock || 5;
+          document.getElementById('prod-image-url').value = p.image_url || '';
+        }
+      } else {
+        document.getElementById('prod-category').value = 'Res';
+        document.getElementById('prod-sku').value = generateNextSku('Res');
+      }
+      document.getElementById('product-modal').classList.remove('hidden');
+    }
+
+    function onProductCategoryChange() {
+      const isNew = !document.getElementById('prod-id').value;
+      if (isNew) {
+        const cat = document.getElementById('prod-category').value;
+        document.getElementById('prod-sku').value = generateNextSku(cat);
+      }
     }
 
     function generateNextSku(category) {
@@ -2854,7 +2929,7 @@
           <td class="p-2 font-bold">${m.product_name}</td>
           <td class="p-2 text-slate-500">${m.reason}</td>
           <td class="p-2 text-right font-mono">-${formatStockQty(m.qty)}</td>
-          <td class="p-2 text-right font-bold text-red-600">$${Number(m.cost_loss).toFixed(2)}</td>
+          <td class="p-2 text-right font-bold text-red-600"><span class="money-val">${formatMoney(m.cost_loss)}</span></td>
         </tr>
       `).join('');
     }
@@ -2958,9 +3033,9 @@
         STATE.lastExecutiveReport = data;
         const s = data.summary;
 
-        document.getElementById('rep-sales-total').textContent = `$${Number(s.total_sales).toFixed(2)}`;
-        document.getElementById('rep-expenses-mermas').textContent = `$${Number(s.total_expenses + s.total_merma_loss).toFixed(2)}`;
-        document.getElementById('rep-net-profit').textContent = `$${Number(s.net_profit_est).toFixed(2)}`;
+        document.getElementById('rep-sales-total').textContent = formatMoney(s.total_sales);
+        document.getElementById('rep-expenses-mermas').textContent = formatMoney(s.total_expenses + s.total_merma_loss);
+        document.getElementById('rep-net-profit').textContent = formatMoney(s.net_profit_est);
         document.getElementById('rep-tickets-count').textContent = `${s.tickets_count} / ${s.cancelled_count}`;
         document.getElementById('rep-period-label').textContent = `Periodo: ${data.start_date} al ${data.end_date}`;
 
@@ -2972,7 +3047,7 @@
             <tr>
               <td class="p-2.5 font-bold text-slate-800">${p.product_name}</td>
               <td class="p-2.5 text-right font-mono font-bold">${formatStockQty(p.qty_sold)} ${p.unit}</td>
-              <td class="p-2.5 text-right font-mono font-black text-emerald-700">$${Number(p.total_amount).toFixed(2)}</td>
+              <td class="p-2.5 text-right font-mono font-black text-emerald-700"><span class="money-val">${formatMoney(p.total_amount)}</span></td>
             </tr>
           `).join('');
         }
@@ -3010,7 +3085,7 @@
                 <td class="p-3 font-bold text-slate-800">${sale.client_name}</td>
                 <td class="p-3 uppercase font-semibold text-[11px]">${sale.payment_method}</td>
                 <td class="p-3 text-slate-600">${sale.cashier_name}</td>
-                <td class="p-3 text-right font-mono font-bold ${isCancelled ? 'line-through text-red-600' : 'text-slate-900'}">$${Number(sale.total).toFixed(2)}</td>
+                <td class="p-3 text-right font-mono font-bold ${isCancelled ? 'line-through text-red-600' : 'text-slate-900'}"><span class="money-val">${formatMoney(sale.total)}</span></td>
                 <td class="p-3 text-center">${statusBadge}</td>
                 <td class="p-3 text-center whitespace-nowrap">${actionBtn}</td>
               </tr>
