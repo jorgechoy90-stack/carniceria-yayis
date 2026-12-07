@@ -16,14 +16,6 @@ from pydantic import BaseModel
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
-# Zona horaria local de México (UTC-6) para evitar desfases con servidores en UTC (Render)
-MX_TZ = timezone(timedelta(hours=-6))
-
-
-def now_mx() -> datetime:
-    """Devuelve la fecha y hora local actual de México (naive para compatibilidad con DB)."""
-    return datetime.now(MX_TZ).replace(tzinfo=None)
-
 from sqlalchemy import (
     create_engine,
     Column,
@@ -37,6 +29,15 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
+
+# Zona horaria local de México (UTC-6) para evitar desfases con servidores en UTC (Render)
+MX_TZ = timezone(timedelta(hours=-6))
+
+
+def now_mx() -> datetime:
+    """Devuelve la fecha y hora local actual de México (naive para compatibilidad con DB)."""
+    return datetime.now(MX_TZ).replace(tzinfo=None)
+
 
 # ==============================================================================
 # CONFIGURACIÓN DE SEGURIDAD Y BASE DE DATOS (PERSISTENTE EN NUBE O LOCAL)
@@ -241,7 +242,6 @@ class AuditLog(Base):
 Base.metadata.create_all(bind=engine)
 
 
-# Migración automática universal: garantiza que TODAS las columnas de TODAS las tablas existan
 def auto_sync_all_columns():
     for table_name, table in Base.metadata.tables.items():
         for col in table.columns:
@@ -286,7 +286,6 @@ def auto_sync_all_columns():
             except Exception:
                 pass
 
-        # Quitar restricciones NOT NULL heredadas en columnas no primarias
         try:
             with engine.begin() as conn:
                 rows = conn.execute(text("""
@@ -302,7 +301,6 @@ def auto_sync_all_columns():
                         conn.execute(text(f"ALTER TABLE {t_name} ALTER COLUMN {c_name} DROP NOT NULL"))
                     except Exception:
                         pass
-                # Sincronizar secuencias autoincrementales en PostgreSQL
                 for seq_table in ('products', 'clients', 'sales', 'sale_items', 'deliveries', 'expenses', 'mermas', 'users'):
                     try:
                         conn.execute(text(f"""
@@ -595,7 +593,7 @@ def serve_spa():
 
 
 # ------------------------------------------------------------------------------
-# SUBIDA DE FOTOS (PERSISTENTE COMO DATA URL PARA LA NUBE)
+# SUBIDA DE FOTOS
 # ------------------------------------------------------------------------------
 @app.post("/api/upload-image")
 async def upload_product_image(
@@ -975,7 +973,6 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
         received_val = round(float(payload.amount_received or total), 2)
         change_given = round(max(0.0, received_val - total), 2) if payload.payment_method == "efectivo" else 0.0
 
-        # Actualizar cliente (crédito fiado y puntos de lealtad)
         client_obj = None
         previous_debt = 0.0
         current_debt = 0.0
@@ -1206,7 +1203,7 @@ def update_delivery_status(delivery_id: int, payload: DeliveryStatusSchema, curr
 
 
 # ------------------------------------------------------------------------------
-# GASTOS, MERMAS Y CORTE DE CAJA (DIARIO Y POR RANGO DE FECHAS)
+# GASTOS, MERMAS Y CORTE DE CAJA
 # ------------------------------------------------------------------------------
 @app.get("/api/expenses")
 def list_expenses(current_user: User = Depends(require_pos_or_admin), db: Session = Depends(get_db)):
@@ -1387,7 +1384,7 @@ def close_cash_register(payload: CashClosingSchema, current_user: User = Depends
 
 
 # ------------------------------------------------------------------------------
-# REPORTE REMOTO EJECUTIVO, DESGLOSE POR PRODUCTO Y BITÁCORA
+# REPORTE REMOTO EJECUTIVO Y BITÁCORA
 # ------------------------------------------------------------------------------
 @app.get("/api/reports/executive")
 def executive_report(
@@ -1487,11 +1484,6 @@ def get_audit_logs(current_user: User = Depends(require_admin), db: Session = De
 
 @app.post("/api/admin/reset-operations")
 def reset_operations_keep_inventory(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """
-    Limpia ventas, partidas de venta, envíos a domicilio, gastos, mermas,
-    aperturas/cierres de caja, bitácora y saldos fiados/puntos de clientes,
-    conservando intactos todos los productos, existencias, fotos y usuarios.
-    """
     try:
         db.query(SaleItem).delete()
         db.query(Sale).delete()
