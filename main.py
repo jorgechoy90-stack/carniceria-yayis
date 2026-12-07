@@ -269,32 +269,32 @@ def auto_sync_all_columns():
             "UPDATE users SET active = TRUE WHERE active IS NULL",
             "UPDATE sales SET status = 'completada' WHERE status IS NULL OR status = ''",
             "ALTER TABLE sales ALTER COLUMN client_id DROP NOT NULL",
-            "ALTER TABLE sales ALTER COLUMN cancel_reason DROP NOT NULL",
-            "ALTER TABLE sales ALTER COLUMN cancelled_by DROP NOT NULL",
-            "ALTER TABLE sales ALTER COLUMN cancelled_at DROP NOT NULL",
-            "ALTER TABLE sale_items ALTER COLUMN product_id DROP NOT NULL",
-            "ALTER TABLE deliveries ALTER COLUMN transit_at DROP NOT NULL",
-            "ALTER TABLE deliveries ALTER COLUMN delivered_at DROP NOT NULL",
-        ]:
-            try:
-                with engine.begin() as conn:
-                    conn.execute(text(extra_sql))
-            except Exception:
-                pass
-        # Quitar restricciones NOT NULL heredadas en columnas no primarias de sales/sale_items/deliveries
+        # Quitar restricciones NOT NULL heredadas en columnas no primarias de sales/sale_items/deliveries/products
         try:
             with engine.begin() as conn:
                 rows = conn.execute(text("""
                     SELECT table_name, column_name
                     FROM information_schema.columns
                     WHERE table_schema = 'public'
-                      AND table_name IN ('sales', 'sale_items', 'deliveries')
+                      AND table_name IN ('sales', 'sale_items', 'deliveries', 'products', 'clients')
                       AND is_nullable = 'NO'
                       AND column_name <> 'id'
                 """)).fetchall()
                 for t_name, c_name in rows:
                     try:
                         conn.execute(text(f"ALTER TABLE {t_name} ALTER COLUMN {c_name} DROP NOT NULL"))
+                    except Exception:
+                        pass
+                # Sincronizar secuencias autoincrementales en PostgreSQL por si se importaron registros
+                for seq_table in ('products', 'clients', 'sales', 'sale_items', 'deliveries', 'expenses', 'mermas', 'users'):
+                    try:
+                        conn.execute(text(f"""
+                            SELECT setval(
+                                pg_get_serial_sequence('{seq_table}', 'id'),
+                                COALESCE((SELECT MAX(id) FROM {seq_table}), 0) + 1,
+                                false
+                            )
+                        """))
                     except Exception:
                         pass
         except Exception:
@@ -691,6 +691,11 @@ def create_product(payload: ProductSchema, current_user: User = Depends(require_
                 db.refresh(existing)
                 return existing
             raise HTTPException(status_code=400, detail="Ya existe un producto con ese código SKU")
+        if DATABASE_URL:
+            try:
+                db.execute(text("SELECT setval(pg_get_serial_sequence('products', 'id'), COALESCE((SELECT MAX(id) FROM products), 0) + 1, false)"))
+            except Exception:
+                pass
         prod = Product(**data_dict, active=True)
         db.add(prod)
         db.commit()
