@@ -10,6 +10,7 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -557,8 +558,9 @@ seed_initial_data()
 # ==============================================================================
 # INSTANCIA FASTAPI Y RUTAS
 # ==============================================================================
-app = FastAPI(title="Carnicería Yayis - POS & ERP Integral", version="2.8.0")
+app = FastAPI(title="Carnicería Yayis - POS & ERP Integral", version="2.9.0")
 
+app.add_middleware(GZipMiddleware, minimum_size=800)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -566,6 +568,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+PRODUCTS_CACHE: Optional[list] = None
+
+
+def invalidate_products_cache():
+    global PRODUCTS_CACHE
+    PRODUCTS_CACHE = None
+
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -678,7 +688,28 @@ def update_user(user_id: int, payload: UserUpdateSchema, current_user: User = De
 # ------------------------------------------------------------------------------
 @app.get("/api/products")
 def list_products(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.query(Product).filter(Product.active == True).order_by(Product.category, Product.name).all()
+    global PRODUCTS_CACHE
+    if PRODUCTS_CACHE is not None:
+        return PRODUCTS_CACHE
+    rows = db.query(Product).filter(Product.active == True).order_by(Product.category, Product.name).all()
+    PRODUCTS_CACHE = [
+        {
+            "id": p.id,
+            "sku": p.sku,
+            "name": p.name,
+            "category": p.category,
+            "unit": p.unit,
+            "price_retail": p.price_retail,
+            "price_wholesale": p.price_wholesale,
+            "cost": p.cost,
+            "stock": p.stock,
+            "min_stock": p.min_stock,
+            "image_url": p.image_url or "",
+            "active": p.active,
+        }
+        for p in rows
+    ]
+    return PRODUCTS_CACHE
 
 
 @app.post("/api/products")
@@ -696,6 +727,7 @@ def create_product(payload: ProductSchema, current_user: User = Depends(require_
                 existing.active = True
                 db.commit()
                 db.refresh(existing)
+                invalidate_products_cache()
                 return existing
             raise HTTPException(status_code=400, detail="Ya existe un producto con ese código SKU")
         if DATABASE_URL:
@@ -707,6 +739,7 @@ def create_product(payload: ProductSchema, current_user: User = Depends(require_
         db.add(prod)
         db.commit()
         db.refresh(prod)
+        invalidate_products_cache()
         log_audit(db, current_user.username, "CREAR_PRODUCTO", f"{prod.sku} - {prod.name} (${prod.price_retail})")
         return prod
     except HTTPException:
@@ -744,6 +777,7 @@ def update_product(product_id: int, payload: ProductSchema, current_user: User =
         prod.active = True
         db.commit()
         db.refresh(prod)
+        invalidate_products_cache()
         log_audit(db, current_user.username, "EDITAR_PRODUCTO", f"{prod.sku} - {prod.name}")
         return prod
     except HTTPException:
@@ -765,6 +799,7 @@ def delete_product(product_id: int, current_user: User = Depends(require_admin),
         prod.active = False
         prod.sku = f"{prod.sku}-DEL-{prod.id}"
         db.commit()
+        invalidate_products_cache()
         log_audit(db, current_user.username, "ELIMINAR_PRODUCTO", f"{prod_sku} - {prod_name}")
         return {"status": "deleted"}
     except HTTPException:
@@ -1000,6 +1035,7 @@ def create_sale(payload: SaleCreateSchema, current_user: User = Depends(require_
 
         db.commit()
         db.refresh(sale)
+        invalidate_products_cache()
         log_audit(db, current_user.username, "VENTA", f"Folio {sale.folio} | Total ${sale.total:.2f} | {sale.payment_method}")
 
         created_iso = sale.created_at.isoformat() if sale.created_at else datetime.now().isoformat()
@@ -1063,6 +1099,7 @@ def cancel_sale(sale_id: int, payload: SaleCancelSchema, current_user: User = De
     sale.cancelled_at = datetime.now()
 
     db.commit()
+    invalidate_products_cache()
     log_audit(db, current_user.username, "CANCELAR_RECIBO", f"Canceló {sale.folio} por ${sale.total:.2f} | Motivo: {sale.cancel_reason}")
     return {"status": "cancelled", "folio": sale.folio}
 
@@ -1213,6 +1250,7 @@ def create_merma(payload: MermaSchema, current_user: User = Depends(require_admi
     db.add(merma)
     db.commit()
     db.refresh(merma)
+    invalidate_products_cache()
     log_audit(db, current_user.username, "MERMA", f"{prod.name}: -{payload.qty} {prod.unit} (${cost_loss:.2f})")
     return merma
 
