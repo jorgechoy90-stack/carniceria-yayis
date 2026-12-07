@@ -5,6 +5,17 @@ import base64
 from datetime import datetime, date, timedelta, timezone
 from typing import List, Optional
 
+from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+
 # Zona horaria local de México (UTC-6) para evitar desfases con servidores en UTC (Render)
 MX_TZ = timezone(timedelta(hours=-6))
 
@@ -12,8 +23,6 @@ MX_TZ = timezone(timedelta(hours=-6))
 def now_mx() -> datetime:
     """Devuelve la fecha y hora local actual de México (naive para compatibilidad con DB)."""
     return datetime.now(MX_TZ).replace(tzinfo=None)
-from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from sqlalchemy import (
     create_engine,
