@@ -294,7 +294,7 @@
           <div class="p-3 border-t border-slate-200 bg-slate-50 rounded-b-xl space-y-2 shrink-0">
             <div class="flex items-center justify-between text-xs text-slate-600">
               <span>Subtotal:</span>
-              <span id="cart-subtotal" class="font-bold">&#8206;$0.00</span>
+              <span id="cart-subtotal" class="font-bold">$ 0.00</span>
             </div>
             <div class="flex items-center justify-between text-xs text-slate-600">
               <div class="flex items-center gap-1">
@@ -302,11 +302,11 @@
                 <input type="number" id="cart-discount" value="0" min="0" step="1" oninput="renderCart()"
                   class="w-16 border border-slate-300 rounded px-1.5 py-0.5 text-right text-xs font-bold bg-white" />
               </div>
-              <span id="cart-discount-label" class="text-emerald-600 font-semibold">-&#8206;$0.00</span>
+              <span id="cart-discount-label" class="text-emerald-600 font-semibold">-$ 0.00</span>
             </div>
             <div class="flex items-center justify-between text-xl font-black text-slate-900 pt-1 border-t border-slate-200">
               <span>TOTAL:</span>
-              <span id="cart-total" class="text-brand-700">&#8206;$0.00</span>
+              <span id="cart-total" class="text-brand-700">$ 0.00</span>
             </div>
 
             <!-- Método de Pago -->
@@ -329,7 +329,7 @@
               </div>
               <div class="text-right shrink-0">
                 <span class="text-[10px] uppercase text-slate-400 block">Cambio</span>
-                <span id="cart-change" class="money-val text-sm font-black text-emerald-600">&#8206;$0.00</span>
+                <span id="cart-change" class="money-val text-sm font-black text-emerald-600">$ 0.00</span>
               </div>
             </div>
 
@@ -409,7 +409,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Cartera Total Fiada (Por Cobrar)</span>
-          <p id="total-debt-label" class="text-2xl font-black text-red-600 mt-1">&#8206;$0.00</p>
+          <p id="total-debt-label" class="text-2xl font-black text-red-600 mt-1">$ 0.00</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Clientes Registrados</span>
@@ -470,23 +470,23 @@
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-emerald-700 block">Ventas Efectivo</span>
-            <span id="cash-sales-efectivo" class="text-lg font-black text-emerald-800">&#8206;$0.00</span>
+            <span id="cash-sales-efectivo" class="text-lg font-black text-emerald-800">$ 0.00</span>
           </div>
           <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-blue-700 block">Transf. / Tarjeta</span>
-            <span id="cash-sales-transfer" class="text-lg font-black text-blue-800">&#8206;$0.00</span>
+            <span id="cash-sales-transfer" class="text-lg font-black text-blue-800">$ 0.00</span>
           </div>
           <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-amber-700 block">Ventas Fiadas</span>
-            <span id="cash-sales-credit" class="text-lg font-black text-amber-800">&#8206;$0.00</span>
+            <span id="cash-sales-credit" class="text-lg font-black text-amber-800">$ 0.00</span>
           </div>
           <div class="bg-red-50 border border-red-200 p-3 rounded-xl">
             <span class="text-[11px] font-bold text-red-700 block">Gastos / Salidas</span>
-            <span id="cash-expenses-total" class="text-lg font-black text-red-700">&#8206;$0.00</span>
+            <span id="cash-expenses-total" class="text-lg font-black text-red-700">$ 0.00</span>
           </div>
           <div class="bg-slate-900 text-white p-3 rounded-xl">
             <span class="text-[11px] font-bold text-slate-300 block">Efectivo Esperado Caja</span>
-            <span id="cash-expected-total" class="text-lg font-black text-amber-400">&#8206;$0.00</span>
+            <span id="cash-expected-total" class="text-lg font-black text-amber-400">$ 0.00</span>
           </div>
         </div>
 
@@ -511,7 +511,7 @@
             </div>
             <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
               <span class="text-xs font-bold text-slate-600">Diferencia (Sobrante / Faltante):</span>
-              <span id="cash-diff-display" class="money-val text-base font-black text-slate-700">&#8206;$0.00</span>
+              <span id="cash-diff-display" class="money-val text-base font-black text-slate-700">$ 0.00</span>
             </div>
 
             <!-- Botones de Acción de Caja (Aperturar, Preliminar, Cerrar) -->
@@ -679,23 +679,15 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Ventas Netas Activas</span>
-          <p id="rep-sales-total" class="text-2xl font-black text-emerald-700 mt-1">&#8206;$0.00</p>
+          <p id="rep-sales-total" class="text-2xl font-black text-emerald-700 mt-1">$ 0.00</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Gastos + Mermas</span>
-          <p id="rep-expenses-mermas" class="text-2xl font-black text-red-600 mt-1">&#8206;$0.00</p>
+          <p id="rep-expenses-mermas" class="text-2xl font-black text-red-600 mt-1">$ 0.00</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Flujo Neto Estimado</span>
-          <p id="rep-net-profit" class="text-2xl font-black text-slate-900 mt-1">&#8206;$0.00</p>
-        </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200">
-          <span class="text-xs text-slate-500 font-semibold">Gastos + Mermas</span>
-          <p id="rep-expenses-mermas" class="text-2xl font-black text-red-600 mt-1">$0.00</p>
-        </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200">
-          <span class="text-xs text-slate-500 font-semibold">Flujo Neto Estimado</span>
-          <p id="rep-net-profit" class="text-2xl font-black text-slate-900 mt-1">$0.00</p>
+          <p id="rep-net-profit" class="text-2xl font-black text-slate-900 mt-1">$ 0.00</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200">
           <span class="text-xs text-slate-500 font-semibold">Tickets Cobrados / Cancelados</span>
@@ -847,7 +839,7 @@
           </div>
           <div class="text-right">
             <span class="text-slate-500 block">Importe a Cobrar</span>
-            <span id="weight-calc-total" class="money-val font-black text-brand-700 text-base">&#8206;$0.00</span>
+            <span id="weight-calc-total" class="money-val font-black text-brand-700 text-base">$ 0.00</span>
           </div>
         </div>
 
@@ -1300,7 +1292,7 @@
     function formatMoney(val) {
       const n = Number(val || 0);
       const sign = n < 0 ? '-' : '';
-      return `${sign}\u200E$${Math.abs(n).toFixed(2)}`;
+      return `${sign}$ ${Math.abs(n).toFixed(2)}`;
     }
 
     function todayISO() {
